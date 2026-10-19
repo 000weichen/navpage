@@ -88,7 +88,7 @@ export const api = {
     request<{ groups: number; bookmarks: number }>('POST', '/api/import', { format, mode, content }),
 
   scanInfo: () => request<ScanInfo>('GET', '/api/scan/info'),
-  startScan: (targets: string, ports: number[]) => request<ScanSnapshot>('POST', '/api/scan', { targets, ports }),
+  startScan: (targets: string, portSpec: string) => request<ScanSnapshot>('POST', '/api/scan', { targets, portSpec }),
   getScan: (id: string) => request<ScanSnapshot>('GET', `/api/scan/${enc(id)}`),
   cancelScan: (id: string) => request<void>('DELETE', `/api/scan/${enc(id)}`),
   dockerContainers: () => request<{ containers: DockerContainer[] }>('GET', '/api/docker/containers'),

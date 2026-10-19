@@ -6,6 +6,7 @@ import { useAppStore } from '../stores/app'
 import { errMsg, useUiStore } from '../stores/ui'
 import type { BookmarkInput, DockerContainer, ScanInfo, ScanResult, ScanSnapshot } from '../types'
 import { isPrivateHost } from '../utils/network'
+import { countPorts } from '../utils/validate'
 import BookmarkIcon from './BookmarkIcon.vue'
 import Modal from './ui/Modal.vue'
 import Segmented from './ui/Segmented.vue'
@@ -70,18 +71,19 @@ watch(
   { immediate: true },
 )
 
-function parsePorts(): number[] {
-  return portsText.value
-    .split(/[\s,，]+/)
-    .map((s) => Number(s))
-    .filter((n) => Number.isInteger(n) && n > 0 && n < 65536)
-}
+// 端口支持单个和范围（80, 443, 8000-8100），原样交给后端解析，这里只做即时计数与校验
+const portsInfo = computed(() => countPorts(portsText.value))
+const portPresets = computed(() => [
+  { label: '常用服务', value: info.value?.ports.join(', ') ?? '' },
+  { label: '1-10000', value: '1-10000' },
+  { label: '全部端口', value: '1-65535' },
+])
 
 async function start() {
   error.value = ''
   selected.clear()
   try {
-    job.value = await api.startScan(targets.value, parsePorts())
+    job.value = await api.startScan(targets.value, portsText.value.trim())
     poll()
   } catch (e) {
     error.value = errMsg(e)
@@ -239,12 +241,44 @@ onBeforeUnmount(stopPolling)
         </div>
         <div class="field">
           <label for="scan-ports">端口</label>
-          <input id="scan-ports" v-model="portsText" class="input" :disabled="running" />
-          <div class="field-hint">逗号分隔，最多 64 个</div>
+          <input
+            id="scan-ports"
+            v-model="portsText"
+            class="input"
+            placeholder="80, 443, 8000-8100"
+            :aria-invalid="!!portsInfo.error"
+            aria-describedby="scan-ports-hint"
+            :disabled="running"
+          />
+          <div class="presets" role="group" aria-label="端口预设">
+            <button
+              v-for="p in portPresets"
+              :key="p.label"
+              type="button"
+              class="btn btn-sm"
+              :class="{ on: portsText.trim() === p.value }"
+              :aria-pressed="portsText.trim() === p.value"
+              :disabled="running || !p.value"
+              @click="portsText = p.value"
+            >
+              {{ p.label }}
+            </button>
+          </div>
+          <div v-if="portsInfo.error" id="scan-ports-hint" class="field-error">{{ portsInfo.error }}</div>
+          <div v-else id="scan-ports-hint" class="field-hint">
+            {{ portsInfo.count ? `共 ${portsInfo.count} 个端口` : '留空使用常用端口' }}。支持范围如 8000-8100；地址数 × 端口数最多
+            {{ (info?.maxProbes ?? 131072).toLocaleString() }}，扫全部端口请只填一个 IP
+          </div>
         </div>
       </div>
       <div class="row">
-        <button v-if="!running" type="button" class="btn btn-primary" :disabled="!targets.trim()" @click="start">
+        <button
+          v-if="!running"
+          type="button"
+          class="btn btn-primary"
+          :disabled="!targets.trim() || !!portsInfo.error"
+          @click="start"
+        >
           <Radar :size="16" /> 开始扫描
         </button>
         <button v-else type="button" class="btn" @click="cancel"><Square :size="14" /> 停止</button>
@@ -363,6 +397,15 @@ onBeforeUnmount(stopPolling)
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0 12px;
+}
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.presets .on {
+  border-color: var(--primary);
+  color: var(--primary);
 }
 .progress {
   position: relative;

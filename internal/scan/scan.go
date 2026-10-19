@@ -112,6 +112,11 @@ func (s *Scanner) Start(targets string, ports []int) (Snapshot, error) {
 	if err != nil {
 		return Snapshot{}, &store.ValidationError{Msg: err.Error()}
 	}
+	if n := len(addrs) * len(ports); n > MaxProbes {
+		return Snapshot{}, &store.ValidationError{Msg: fmt.Sprintf(
+			"扫描量过大：%d 个地址 × %d 个端口 = %d 次，单次最多 %d 次。请缩小网段或减少端口",
+			len(addrs), len(ports), n, MaxProbes)}
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for id, j := range s.jobs {
@@ -191,9 +196,10 @@ func (s *Scanner) run(ctx context.Context, j *job, addrs []netip.Addr, ports []i
 		}()
 	}
 	go func() {
+		// 外层按端口、内层按地址：并发连接分散到不同主机，扫大量端口时不会集中冲击同一台设备
 	feed:
-		for _, a := range addrs {
-			for _, p := range ports {
+		for _, p := range ports {
+			for _, a := range addrs {
 				select {
 				case work <- probe{a, p}:
 				case <-ctx.Done():

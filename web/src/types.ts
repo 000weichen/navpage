@@ -177,6 +177,7 @@ export interface ScanInfo {
   suggestions: string[]
   ports: number[]
   maxHosts: number
+  maxProbes: number
   docker: boolean
 }
 

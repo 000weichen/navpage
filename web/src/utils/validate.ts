@@ -41,6 +41,25 @@ export function hasErrors(e: FormErrors): boolean {
   return Object.keys(e).length > 0
 }
 
+/**
+ * 统计端口描述中的端口数（与后端 scan.ParsePorts 规则一致），用于在界面上即时提示。
+ * 支持 "80, 443, 8000-8100"；空字符串返回 0（后端使用默认端口）。
+ */
+export function countPorts(spec: string): { count: number; error?: string } {
+  const fields = spec.split(/[\s,，;]+/).filter(Boolean)
+  const seen = new Set<number>()
+  const valid = (n: number) => Number.isInteger(n) && n >= 1 && n <= 65535
+  for (const f of fields) {
+    const m = /^(\d+)(?:-(\d+))?$/.exec(f)
+    const a = m ? Number(m[1]) : NaN
+    const b = m?.[2] !== undefined ? Number(m[2]) : a
+    if (!valid(a) || !valid(b)) return { count: 0, error: `端口格式错误：${f}` }
+    if (a > b) return { count: 0, error: `端口范围起点大于终点：${f}` }
+    for (let p = a; p <= b; p++) seen.add(p)
+  }
+  return { count: seen.size }
+}
+
 /** 判断搜索框输入是否像一个网址。 */
 export function looksLikeUrl(s: string): boolean {
   const t = s.trim()

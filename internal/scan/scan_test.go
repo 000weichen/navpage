@@ -2,12 +2,16 @@ package scan
 
 import (
 	"context"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strconv"
 	"testing"
 	"time"
+
+	"navpage/internal/store"
 )
 
 func TestParseTargets(t *testing.T) {
@@ -36,6 +40,35 @@ func TestParseTargets(t *testing.T) {
 	}
 	if p, _ := NormalizePorts(nil); len(p) != len(DefaultPorts) {
 		t.Fatal("空端口应使用默认值")
+	}
+}
+
+func TestParsePorts(t *testing.T) {
+	p, err := ParsePorts("80, 443，8000-8003 80;9000")
+	if err != nil || !reflect.DeepEqual(p, []int{80, 443, 8000, 8001, 8002, 8003, 9000}) {
+		t.Fatalf("混合写法解析错误: %v %v", p, err)
+	}
+	if p, err := ParsePorts("1-65535"); err != nil || len(p) != 65535 {
+		t.Fatalf("全端口范围: %d %v", len(p), err)
+	}
+	if p, _ := ParsePorts("  "); len(p) != len(DefaultPorts) {
+		t.Fatal("空描述应使用默认端口")
+	}
+	for _, bad := range []string{"0", "65536", "abc", "100-50", "80-", "-80", "1-2-3", "80-abc"} {
+		if _, err := ParsePorts(bad); err == nil {
+			t.Errorf("%q 应报错", bad)
+		}
+	}
+}
+
+func TestStartProbeLimit(t *testing.T) {
+	s := New(nil)
+	// /24 有 254 个地址，1000 个端口超出上限；校验在启动任务前完成，不会真正发起扫描
+	ports, _ := ParsePorts("1-1000")
+	_, err := s.Start("192.168.1.0/24", ports)
+	var ve *store.ValidationError
+	if !errors.As(err, &ve) {
+		t.Fatalf("超出探测上限应返回校验错误: %v", err)
 	}
 }
 

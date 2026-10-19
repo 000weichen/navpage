@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { fuzzyScore, searchBookmarks } from './fuzzy'
 import { isPrivateHost, pickUrl, resolveUseInternal } from './network'
 import { hexToRgb, onColor, resolveDark, themeVars } from './theme'
-import { looksLikeUrl, normalizeUrl, validateBookmark } from './validate'
+import { countPorts, looksLikeUrl, normalizeUrl, validateBookmark } from './validate'
 import { matchShortcut } from './shortcuts'
 import { defaultSettings, emptyBookmark } from './defaults'
 import type { Group } from '../types'
@@ -107,6 +107,15 @@ describe('validate', () => {
     expect(validateBookmark({ ...b, url: 'a.com', title: 'x'.repeat(61) }).title).toBeTruthy()
     expect(validateBookmark({ ...b, url: 'a.com', icon: { type: 'url', value: 'bad url' } }).icon).toBeTruthy()
     expect(validateBookmark({ ...b, url: 'a.com', icon: { type: 'upload', value: '' } }).icon).toBeTruthy()
+  })
+
+  it('端口描述计数', () => {
+    expect(countPorts('80, 443，8000-8003 80;9000')).toEqual({ count: 7 })
+    expect(countPorts('1-65535').count).toBe(65535)
+    expect(countPorts('').count).toBe(0)
+    for (const bad of ['0', '65536', 'abc', '100-50', '80-', '-80', '1-2-3']) {
+      expect(countPorts(bad).error).toBeTruthy()
+    }
   })
 
   it('识别网址输入', () => {

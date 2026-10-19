@@ -372,6 +372,12 @@ func TestScanValidation(t *testing.T) {
 	if rec := c.do("POST", "/api/scan", map[string]any{"targets": "10.0.0.0/16"}); rec.Code != 400 {
 		t.Fatalf("过大网段应 400: %d", rec.Code)
 	}
+	if rec := c.do("POST", "/api/scan", map[string]any{"targets": "10.0.0.1", "portSpec": "9000-80"}); rec.Code != 400 {
+		t.Fatalf("反向端口范围应 400: %d", rec.Code)
+	}
+	if rec := c.do("POST", "/api/scan", map[string]any{"targets": "10.0.0.0/24", "portSpec": "1-65535"}); rec.Code != 400 {
+		t.Fatalf("超出探测上限应 400: %d", rec.Code)
+	}
 	if rec := c.do("GET", "/api/scan/info", nil); rec.Code != 200 {
 		t.Fatalf("scan info: %d", rec.Code)
 	}

@@ -113,20 +113,30 @@ func (s *Server) handleScanInfo(w http.ResponseWriter, r *http.Request) {
 		"suggestions": scan.SuggestCIDRs(),
 		"ports":       scan.DefaultPorts,
 		"maxHosts":    scan.MaxHosts,
+		"maxProbes":   scan.MaxProbes,
 		"docker":      s.docker != nil,
 	})
 }
 
 func (s *Server) handleScanStart(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Targets string `json:"targets"`
-		Ports   []int  `json:"ports"`
+		Targets  string `json:"targets"`
+		Ports    []int  `json:"ports"`
+		PortSpec string `json:"portSpec"` // 支持范围，如 "80,443,8000-8100"；优先于 ports
 	}
 	if err := decodeJSON(w, r, &in, 16<<10); err != nil {
 		fail(w, err)
 		return
 	}
-	snap, err := s.scanner.Start(in.Targets, in.Ports)
+	ports := in.Ports
+	if strings.TrimSpace(in.PortSpec) != "" {
+		var err error
+		if ports, err = scan.ParsePorts(in.PortSpec); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
+	snap, err := s.scanner.Start(in.Targets, ports)
 	if errors.Is(err, scan.ErrBusy) {
 		writeError(w, http.StatusConflict, err.Error())
 		return
