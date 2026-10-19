@@ -164,9 +164,6 @@ function onContextMenu(e: MouseEvent) {
 .card.editing {
   cursor: grab;
 }
-.card.editing::after {
-  content: '';
-  position: absolute;
 /* 选择模式：未选中的稍微变淡，选中的加主题色描边，左上角是勾选圆点 */
 .card.selecting:not(.selected) {
   opacity: 0.75;
@@ -198,6 +195,9 @@ function onContextMenu(e: MouseEvent) {
   background: var(--primary);
   color: var(--on-primary);
 }
+.card.editing::after {
+  content: '';
+  position: absolute;
   inset: -1px;
   border-radius: inherit;
   border: 1px dashed rgba(var(--primary-rgb), 0.8);
