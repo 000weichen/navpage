@@ -366,6 +366,75 @@ func TestImportExport(t *testing.T) {
 	}
 }
 
+func TestSelectiveImportAndBatchDelete(t *testing.T) {
+	c := newTestServer(t)
+	c.login()
+
+	// 预览：书签栏是一个文件夹，子文件夹拍平成单独的分组；不写入数据
+	html := `<DL><p>
+<DT><H3 PERSONAL_TOOLBAR_FOLDER="true">书签栏</H3><DL><p>
+  <DT><A HREF="https://a.example.com">A</A>
+  <DT><H3>工具</H3><DL><p><DT><A HREF="https://t.example.com">T</A></DL><p>
+</DL><p></DL>`
+	before := len(c.srv.store.Get().Groups)
+	pv := decode[struct {
+		Folders []importFolder `json:"folders"`
+	}](t, c.do("POST", "/api/import/preview", map[string]string{"content": html}))
+	if len(pv.Folders) != 2 || pv.Folders[0].Name != "书签栏" || pv.Folders[1].Name != "工具" || len(c.srv.store.Get().Groups) != before {
+		t.Fatalf("预览结果错误: %+v", pv.Folders)
+	}
+
+	// 按文件夹导入：只导入勾选的
+	res := decode[map[string]int](t, c.do("POST", "/api/import/bookmarks", map[string]any{
+		"folders": []importFolder{{Name: "书签栏", Bookmarks: []importBookmark{{Title: "A", URL: "https://a.example.com"}}}},
+	}))
+	if res["groups"] != 1 || res["bookmarks"] != 1 {
+		t.Fatalf("按文件夹导入: %v", res)
+	}
+	d := c.srv.store.Get()
+	g := d.Groups[len(d.Groups)-1]
+	if g.Name != "书签栏" || len(g.Bookmarks) != 1 {
+		t.Fatalf("应新建分组「书签栏」: %+v", g)
+	}
+
+	// 导入到指定分组：重复地址跳过，无效地址计数
+	res = decode[map[string]int](t, c.do("POST", "/api/import/bookmarks", map[string]any{
+		"groupId": g.ID,
+		"folders": []importFolder{{Name: "x", Bookmarks: []importBookmark{
+			{Title: "A", URL: "https://a.example.com"}, {Title: "T", URL: "https://t.example.com"}, {Title: "坏", URL: "javascript:alert(1)"},
+		}}},
+	}))
+	if res["groups"] != 0 || res["bookmarks"] != 1 || res["duplicates"] != 1 || res["invalid"] != 1 {
+		t.Fatalf("导入到指定分组: %v", res)
+	}
+	if rec := c.do("POST", "/api/import/bookmarks", map[string]any{"groupId": "nope", "folders": []importFolder{{Name: "x", Bookmarks: []importBookmark{{URL: "https://z.example.com"}}}}}); rec.Code != 404 {
+		t.Fatalf("分组不存在应 404: %d", rec.Code)
+	}
+	if rec := c.do("POST", "/api/import/bookmarks", map[string]any{"folders": []importFolder{}}); rec.Code != 400 {
+		t.Fatalf("未选择书签应 400: %d", rec.Code)
+	}
+
+	// 批量删除
+	g = c.srv.store.Get().Groups[len(c.srv.store.Get().Groups)-1]
+	ids := []string{g.Bookmarks[0].ID, g.Bookmarks[1].ID, "nope"}
+	del := decode[map[string]int](t, c.do("POST", "/api/bookmarks/delete", map[string]any{"ids": ids}))
+	if del["deleted"] != 2 || len(c.srv.store.Get().Groups[len(c.srv.store.Get().Groups)-1].Bookmarks) != 0 {
+		t.Fatalf("批量删除: %v", del)
+	}
+	if rec := c.do("POST", "/api/bookmarks/delete", map[string]any{"ids": []string{}}); rec.Code != 400 {
+		t.Fatalf("空列表应 400: %d", rec.Code)
+	}
+
+	// 访客不能调用
+	guest := newTestServer(t)
+	if rec := guest.do("POST", "/api/bookmarks/delete", map[string]any{"ids": []string{"a"}}); rec.Code != 401 {
+		t.Fatalf("访客批量删除应 401: %d", rec.Code)
+	}
+	if rec := guest.do("POST", "/api/import/preview", map[string]string{"content": html}); rec.Code != 401 {
+		t.Fatalf("访客预览应 401: %d", rec.Code)
+	}
+}
+
 func TestScanValidation(t *testing.T) {
 	c := newTestServer(t)
 	c.login()

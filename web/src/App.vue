@@ -23,6 +23,8 @@ const SettingsDrawer = defineAsyncComponent(() => import('./components/SettingsD
 const GroupEditor = defineAsyncComponent(() => import('./components/GroupEditor.vue'))
 const BookmarkEditor = defineAsyncComponent(() => import('./components/BookmarkEditor.vue'))
 const ScanDialog = defineAsyncComponent(() => import('./components/ScanDialog.vue'))
+const ImportDialog = defineAsyncComponent(() => import('./components/ImportDialog.vue'))
+const SelectionBar = defineAsyncComponent(() => import('./components/SelectionBar.vue'))
 
 const store = useAppStore()
 const ui = useUiStore()
@@ -84,6 +86,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
     <GroupEditor />
     <BookmarkEditor />
     <ScanDialog />
+    <ImportDialog />
+    <SelectionBar v-if="store.selectMode" />
   </template>
   <ConfirmDialog />
   <ContextMenu />

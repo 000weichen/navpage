@@ -277,6 +277,27 @@ func (d *Data) DeleteBookmark(id string) error {
 	return nil
 }
 
+// DeleteBookmarks 批量删除书签，不存在的 id 忽略，返回实际删除数量。
+func (d *Data) DeleteBookmarks(ids []string) int {
+	del := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		del[id] = true
+	}
+	n := 0
+	for gi := range d.Groups {
+		kept := d.Groups[gi].Bookmarks[:0]
+		for _, b := range d.Groups[gi].Bookmarks {
+			if del[b.ID] {
+				n++
+				continue
+			}
+			kept = append(kept, b)
+		}
+		d.Groups[gi].Bookmarks = kept
+	}
+	return n
+}
+
 // ReorderBookmarks 将分组内书签按 ids 排序。ids 中属于其他分组的书签会被移动到该分组。
 func (d *Data) ReorderBookmarks(groupID string, ids []string) error {
 	gi := d.GroupIndex(groupID)
@@ -375,22 +396,29 @@ func (d *Data) MergeGroups(groups []Group) (int, int) {
 			nb += len(g.Bookmarks)
 			continue
 		}
-		exists := map[string]bool{}
-		for _, b := range d.Groups[gi].Bookmarks {
-			exists[b.URL+"|"+b.InternalURL] = true
-		}
-		for _, b := range g.Bookmarks {
-			key := b.URL + "|" + b.InternalURL
-			if exists[key] {
-				continue
-			}
-			exists[key] = true
-			b.ID = NewID()
-			d.Groups[gi].Bookmarks = append(d.Groups[gi].Bookmarks, b)
-			nb++
-		}
+		nb += d.AppendUnique(gi, g.Bookmarks)
 	}
 	return ng, nb
+}
+
+// AppendUnique 把书签追加到第 gi 个分组，跳过地址（外网 + 内网）已存在的，返回实际添加数量。
+func (d *Data) AppendUnique(gi int, list []Bookmark) int {
+	exists := map[string]bool{}
+	for _, b := range d.Groups[gi].Bookmarks {
+		exists[b.URL+"|"+b.InternalURL] = true
+	}
+	n := 0
+	for _, b := range list {
+		key := b.URL + "|" + b.InternalURL
+		if exists[key] {
+			continue
+		}
+		exists[key] = true
+		b.ID = NewID()
+		d.Groups[gi].Bookmarks = append(d.Groups[gi].Bookmarks, b)
+		n++
+	}
+	return n
 }
 
 // Normalize 规整整份数据：补全 ID、修正非法字段。

@@ -190,6 +190,23 @@ func TestReorderAndMove(t *testing.T) {
 	}
 }
 
+func TestDeleteBookmarksAndAppendUnique(t *testing.T) {
+	d := Data{Groups: []Group{
+		{ID: "g1", Bookmarks: []Bookmark{{ID: "a", URL: "https://a.com"}, {ID: "b"}, {ID: "c"}}},
+		{ID: "g2", Bookmarks: []Bookmark{{ID: "x"}}},
+	}}
+	if n := d.DeleteBookmarks([]string{"b", "x", "nope"}); n != 2 {
+		t.Fatalf("应删除 2 个，实际 %d", n)
+	}
+	if len(d.Groups[0].Bookmarks) != 2 || d.Groups[0].Bookmarks[1].ID != "c" || len(d.Groups[1].Bookmarks) != 0 {
+		t.Fatalf("批量删除结果错误: %+v", d.Groups)
+	}
+	n := d.AppendUnique(0, []Bookmark{{URL: "https://a.com"}, {URL: "https://new.com"}, {URL: "https://new.com"}})
+	if n != 1 || len(d.Groups[0].Bookmarks) != 3 || d.Groups[0].Bookmarks[2].ID == "" {
+		t.Fatalf("追加去重错误: %d %+v", n, d.Groups[0].Bookmarks)
+	}
+}
+
 func TestNormalizeURL(t *testing.T) {
 	cases := map[string]string{
 		"github.com":          "https://github.com",

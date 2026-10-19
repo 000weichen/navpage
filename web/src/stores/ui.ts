@@ -47,9 +47,12 @@ export const useUiStore = defineStore('ui', () => {
   const toasts = ref<Toast[]>([])
   const confirmState = ref<ConfirmState>({ open: false, title: '', message: '', confirmText: '确定', danger: false })
 
+  // 导入浏览器书签；groupId 非空时默认导入到该分组
+  const importDialog = ref({ open: false, groupId: '' })
+
   const anyModalOpen = computed(
     () => loginOpen.value || settingsOpen.value || scanOpen.value || paletteOpen.value ||
-      groupEditor.value.open || bookmarkEditor.value.open || confirmState.value.open,
+      groupEditor.value.open || bookmarkEditor.value.open || confirmState.value.open || importDialog.value.open,
   )
 
   function toast(message: string, type: Toast['type'] = 'info', timeout = 3200) {
@@ -97,10 +100,15 @@ export const useUiStore = defineStore('ui', () => {
     settingsOpen.value = true
   }
 
+  function openImport(groupId = '') {
+    settingsOpen.value = false
+    importDialog.value = { open: true, groupId }
+  }
+
   return {
-    loginOpen, settingsOpen, settingsTab, scanOpen, paletteOpen, drawerOpen, groupEditor, bookmarkEditor,
+    loginOpen, settingsOpen, settingsTab, scanOpen, paletteOpen, drawerOpen, groupEditor, bookmarkEditor, importDialog,
     menu, toasts, confirmState, anyModalOpen, toast, dismissToast, confirm, resolveConfirm, openMenu, closeMenu,
-    editBookmark, editGroup, openSettings,
+    editBookmark, editGroup, openSettings, openImport,
   }
 })
 

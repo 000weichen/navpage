@@ -1,5 +1,5 @@
 import type {
-  AppData, Bookmark, BookmarkInput, Bootstrap, DockerContainer, Group, GroupInput, Meta, ScanInfo,
+  AppData, Bookmark, BookmarkInput, Bootstrap, DockerContainer, Group, GroupInput, ImportFolder, ImportResult, Meta, ScanInfo,
   ScanSnapshot, SecretsView, Settings, StatusResult, WeatherData,
 } from './types'
 
@@ -63,6 +63,7 @@ export const api = {
     request<{ bookmarks: Bookmark[] }>('POST', `/api/groups/${enc(groupId)}/bookmarks/batch`, { bookmarks: list }),
   updateBookmark: (id: string, b: BookmarkInput) => request<Bookmark>('PUT', `/api/bookmarks/${enc(id)}`, b),
   deleteBookmark: (id: string) => request<void>('DELETE', `/api/bookmarks/${enc(id)}`),
+  deleteBookmarks: (ids: string[]) => request<{ deleted: number }>('POST', '/api/bookmarks/delete', { ids }),
   reorderBookmarks: (groupId: string, ids: string[]) =>
     request<void>('PUT', `/api/groups/${enc(groupId)}/bookmarks/order`, { ids }),
   moveBookmark: (id: string, groupId: string, index = -1) =>
@@ -86,6 +87,10 @@ export const api = {
   exportData: () => request<AppData>('GET', '/api/export'),
   importData: (format: 'json' | 'html', mode: 'replace' | 'merge', content: string) =>
     request<{ groups: number; bookmarks: number }>('POST', '/api/import', { format, mode, content }),
+  importPreview: (content: string) => request<{ folders: ImportFolder[] }>('POST', '/api/import/preview', { content }),
+  /** groupId 为空时按文件夹建分组，否则全部导入到该分组。 */
+  importBookmarks: (folders: ImportFolder[], groupId = '') =>
+    request<ImportResult>('POST', '/api/import/bookmarks', { folders, groupId }),
 
   scanInfo: () => request<ScanInfo>('GET', '/api/scan/info'),
   startScan: (targets: string, portSpec: string) => request<ScanSnapshot>('POST', '/api/scan', { targets, portSpec }),

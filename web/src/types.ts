@@ -173,6 +173,19 @@ export interface ScanSnapshot {
   finishedAt?: string
 }
 
+/** 浏览器书签文件中的一个文件夹（嵌套文件夹已拍平）。 */
+export interface ImportFolder {
+  name: string
+  bookmarks: { title: string; url: string }[]
+}
+
+export interface ImportResult {
+  groups: number
+  bookmarks: number
+  duplicates: number
+  invalid: number
+}
+
 export interface ScanInfo {
   suggestions: string[]
   ports: number[]

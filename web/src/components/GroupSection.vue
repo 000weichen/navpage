@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { FolderPlus, Pencil, Plus } from 'lucide-vue-next'
+import { computed, ref } from 'vue'
+import { FileUp, FolderPlus, ListChecks, Pencil, Plus } from 'lucide-vue-next'
 import type { Group } from '../types'
 import { moveItem, useSortable } from '../composables/useSortable'
 import { useAppStore } from '../stores/app'
@@ -54,9 +54,20 @@ function onBackgroundMenu(e: MouseEvent) {
   e.preventDefault()
   ui.openMenu(e, [
     { label: '添加书签', icon: Plus, action: () => ui.editBookmark(null, props.group.id) },
+    { label: '导入浏览器书签', icon: FileUp, action: () => ui.openImport(props.group.id) },
+    { label: '批量选择', icon: ListChecks, action: () => store.setSelectMode(true) },
+    { divider: true, label: '' },
     { label: '编辑分组', icon: Pencil, action: () => ui.editGroup(props.group) },
     { label: '新建分组', icon: FolderPlus, action: () => ui.editGroup(null) },
   ])
+}
+
+const groupAllSelected = computed(
+  () => props.group.bookmarks.length > 0 && props.group.bookmarks.every((b) => store.selected.has(b.id)),
+)
+function toggleGroup() {
+  const on = !groupAllSelected.value
+  props.group.bookmarks.forEach((b) => store.toggleSelected(b.id, on))
 }
 </script>
 
@@ -73,7 +84,25 @@ function onBackgroundMenu(e: MouseEvent) {
         <button type="button" class="title-btn" :aria-label="'在 ' + group.name + ' 中添加书签'" @click="ui.editBookmark(null, group.id)">
           <Plus :size="15" />
         </button>
+        <button
+          type="button"
+          class="title-btn"
+          :aria-label="'导入浏览器书签到 ' + group.name"
+          title="导入浏览器书签"
+          @click="ui.openImport(group.id)"
+        >
+          <FileUp :size="14" />
+        </button>
       </template>
+      <button
+        v-if="store.selectMode && group.bookmarks.length"
+        type="button"
+        class="title-btn wide"
+        :aria-pressed="groupAllSelected"
+        @click="toggleGroup"
+      >
+        {{ groupAllSelected ? '取消本组' : '全选本组' }}
+      </button>
     </h2>
     <div ref="gridEl" class="grid" :data-group-id="group.id" @contextmenu.self="onBackgroundMenu">
       <BookmarkCard v-for="b in group.bookmarks" :key="b.id" :bookmark="b" :group="group" />
@@ -124,6 +153,13 @@ function onBackgroundMenu(e: MouseEvent) {
 }
 .title-btn:hover {
   background: rgba(255, 255, 255, 0.28);
+}
+.title-btn.wide {
+  width: auto;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 500;
+  text-shadow: none;
 }
 .grid {
   display: grid;

@@ -13,6 +13,7 @@ vi.mock('../api', () => ({
     moveBookmark: vi.fn(() => Promise.resolve()),
     updateSettings: vi.fn(() => Promise.resolve()),
     status: vi.fn(() => Promise.resolve({})),
+    deleteBookmarks: vi.fn((ids: string[]) => Promise.resolve({ deleted: ids.length })),
   },
   ApiError: class extends Error {},
 }))
@@ -108,6 +109,33 @@ describe('app store', () => {
     vi.advanceTimersByTime(600)
     expect(api.updateSettings).toHaveBeenCalledTimes(1)
     vi.useRealTimers()
+  })
+
+  it('批量选择与删除', async () => {
+    const s = useAppStore()
+    await s.load()
+    s.editMode = true
+    s.setSelectMode(true)
+    expect(s.editMode).toBe(false)
+    s.toggleSelected('a')
+    s.toggleSelected('x')
+    s.toggleSelected('b')
+    s.toggleSelected('b')
+    expect([...s.selected].sort()).toEqual(['a', 'x'])
+
+    const n = await s.deleteBookmarks(['a', 'x'])
+    expect(n).toBe(2)
+    expect(api.deleteBookmarks).toHaveBeenCalledWith(['a', 'x'])
+    expect(s.groups[0].bookmarks.map((b) => b.id)).toEqual(['b', 'c'])
+    expect(s.groups[1].bookmarks).toHaveLength(0)
+    expect(s.selected.size).toBe(0)
+
+    // 进入编辑模式会退出选择模式并清空选择
+    s.toggleSelected('b')
+    s.editMode = true
+    await nextTick()
+    expect(s.selectMode).toBe(false)
+    expect(s.selected.size).toBe(0)
   })
 
   it('访客修改设置不会保存', async () => {

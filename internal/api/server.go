@@ -128,6 +128,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("PUT /api/groups/{id}/bookmarks/order", a(s.handleReorderBookmarks))
 	mux.HandleFunc("PUT /api/bookmarks/{id}", a(s.handleUpdateBookmark))
 	mux.HandleFunc("DELETE /api/bookmarks/{id}", a(s.handleDeleteBookmark))
+	mux.HandleFunc("POST /api/bookmarks/delete", a(s.handleDeleteBookmarks))
 	mux.HandleFunc("POST /api/bookmarks/{id}/move", a(s.handleMoveBookmark))
 
 	mux.HandleFunc("GET /api/meta", a(s.handleMeta))
@@ -146,6 +147,8 @@ func (s *Server) routes() http.Handler {
 
 	mux.HandleFunc("GET /api/export", a(s.handleExport))
 	mux.HandleFunc("POST /api/import", a(s.handleImport))
+	mux.HandleFunc("POST /api/import/preview", a(s.handleImportPreview))
+	mux.HandleFunc("POST /api/import/bookmarks", a(s.handleImportBookmarks))
 
 	mux.HandleFunc("GET /api/scan/info", a(s.handleScanInfo))
 	mux.HandleFunc("POST /api/scan", a(s.handleScanStart))

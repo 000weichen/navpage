@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Copy, ExternalLink, FolderInput, Lock, Pencil, Trash2 } from 'lucide-vue-next'
+import { Check, Copy, ExternalLink, FolderInput, Lock, Pencil, Trash2 } from 'lucide-vue-next'
 import type { Bookmark, Group } from '../types'
 import { useAppStore } from '../stores/app'
 import { errMsg, useUiStore, type MenuItem } from '../stores/ui'
@@ -24,10 +24,23 @@ const tooltip = computed(() => {
   return [b.title, b.description, href.value, statusLabel.value].filter(Boolean).join('\n')
 })
 
+const isSelected = computed(() => store.selectMode && store.selected.has(props.bookmark.id))
+
 function onClick(e: MouseEvent) {
-  if (store.editMode) {
+  if (store.selectMode) {
+    e.preventDefault()
+    store.toggleSelected(props.bookmark.id)
+  } else if (store.editMode) {
     e.preventDefault()
     ui.editBookmark(props.bookmark, props.group.id)
+  }
+}
+
+// 选择模式下卡片作为复选框：空格切换（回车由链接的 click 处理）
+function onKeydown(e: KeyboardEvent) {
+  if (store.selectMode && e.key === ' ') {
+    e.preventDefault()
+    store.toggleSelected(props.bookmark.id)
   }
 }
 
@@ -81,15 +94,19 @@ function onContextMenu(e: MouseEvent) {
 <template>
   <a
     class="card"
-    :class="[layout, { editing: store.editMode }]"
+    :class="[layout, { editing: store.editMode, selecting: store.selectMode, selected: isSelected }]"
     :href="href"
     :target="bookmark.newTab ? '_blank' : undefined"
     rel="noopener noreferrer"
     :title="tooltip"
     :aria-label="bookmark.title + (statusLabel ? '，' + statusLabel : '')"
+    :role="store.selectMode ? 'checkbox' : undefined"
+    :aria-checked="store.selectMode ? isSelected : undefined"
     @click="onClick"
+    @keydown="onKeydown"
     @contextmenu="onContextMenu"
   >
+    <span v-if="store.selectMode" class="sel" aria-hidden="true"><Check v-if="isSelected" :size="12" :stroke-width="3" /></span>
     <span class="icon-wrap" :class="{ letter: bookmark.icon.type === 'letter' || !bookmark.icon.value }">
       <BookmarkIcon :icon="bookmark.icon" :title="bookmark.title" />
       <span v-if="status" class="dot" :class="status.online ? 'on' : 'off'" />
@@ -150,6 +167,37 @@ function onContextMenu(e: MouseEvent) {
 .card.editing::after {
   content: '';
   position: absolute;
+/* 选择模式：未选中的稍微变淡，选中的加主题色描边，左上角是勾选圆点 */
+.card.selecting:not(.selected) {
+  opacity: 0.75;
+}
+.card.selected {
+  box-shadow:
+    0 0 0 2px var(--primary),
+    var(--card-shadow);
+}
+.sel {
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  background: rgba(0, 0, 0, 0.25);
+  color: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: background 0.15s, border-color 0.15s;
+}
+.selected .sel {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
   inset: -1px;
   border-radius: inherit;
   border: 1px dashed rgba(var(--primary-rgb), 0.8);

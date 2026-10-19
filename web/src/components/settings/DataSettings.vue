@@ -11,7 +11,6 @@ const ui = useUiStore()
 const busy = ref(false)
 const jsonMode = ref<'merge' | 'replace'>('merge')
 const jsonInput = ref<HTMLInputElement | null>(null)
-const htmlInput = ref<HTMLInputElement | null>(null)
 
 async function exportJson() {
   busy.value = true
@@ -31,7 +30,7 @@ async function exportJson() {
   }
 }
 
-async function importFile(e: Event, format: 'json' | 'html') {
+async function importFile(e: Event) {
   const el = e.target as HTMLInputElement
   const file = el.files?.[0]
   el.value = ''
@@ -40,12 +39,12 @@ async function importFile(e: Event, format: 'json' | 'html') {
     ui.toast('文件不能超过 20MB', 'error')
     return
   }
-  const mode = format === 'json' ? jsonMode.value : 'merge'
+  const mode = jsonMode.value
   if (mode === 'replace' && !(await ui.confirm('覆盖恢复会用备份文件替换当前所有分组、书签和设置，确定继续吗？', { danger: true, confirmText: '覆盖' }))) return
   busy.value = true
   try {
     const content = await file.text()
-    const r = await api.importData(format, mode, content)
+    const r = await api.importData('json', mode, content)
     await store.load(true)
     ui.toast(`导入完成：${r.groups} 个分组，${r.bookmarks} 个书签`, 'success')
     setTimeout(() => store.refreshIcons(), 15000)
@@ -76,7 +75,7 @@ async function importFile(e: Event, format: 'json' | 'html') {
           label="恢复方式"
         />
       </div>
-      <input id="json-file" ref="jsonInput" type="file" accept=".json,application/json" class="sr-only" @change="importFile($event, 'json')" />
+      <input id="json-file" ref="jsonInput" type="file" accept=".json,application/json" class="sr-only" @change="importFile($event)" />
       <label for="json-file" class="btn" role="button" tabindex="0" @keydown.enter.prevent="jsonInput?.click()">
         <FileJson :size="16" /> 选择备份文件
       </label>
@@ -85,12 +84,9 @@ async function importFile(e: Event, format: 'json' | 'html') {
     <section class="card">
       <h3>导入浏览器书签</h3>
       <p class="field-hint">
-        在 Chrome / Edge / Firefox 的书签管理器中选择“导出书签”，得到 HTML 文件后在这里导入。每个文件夹会成为一个分组，图标会在后台自动获取。
+        在 Chrome / Edge / Firefox 的书签管理器中选择“导出书签”，得到 HTML 文件后在这里导入。可以先预览，勾选书签栏或其他文件夹中要导入的网站，图标会在后台自动获取。
       </p>
-      <input id="html-file" ref="htmlInput" type="file" accept=".html,.htm,text/html" class="sr-only" @change="importFile($event, 'html')" />
-      <label for="html-file" class="btn" role="button" tabindex="0" @keydown.enter.prevent="htmlInput?.click()">
-        <FileUp :size="16" /> 选择书签 HTML
-      </label>
+      <button type="button" class="btn" @click="ui.openImport()"><FileUp :size="16" /> 选择书签 HTML</button>
     </section>
     <p v-if="busy" class="row muted"><LoaderCircle class="spin" :size="16" /> 处理中…</p>
   </div>

@@ -351,6 +351,31 @@ func (s *Server) handleDeleteBookmark(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// handleDeleteBookmarks 批量删除书签（一次写入），不存在的 id 忽略。
+func (s *Server) handleDeleteBookmarks(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		IDs []string `json:"ids"`
+	}
+	if err := decodeJSON(w, r, &in, 512<<10); err != nil {
+		fail(w, err)
+		return
+	}
+	if len(in.IDs) == 0 || len(in.IDs) > 5000 {
+		writeError(w, http.StatusBadRequest, "一次可删除 1~5000 个书签")
+		return
+	}
+	var n int
+	_, err := s.store.Update(func(d *store.Data) error {
+		n = d.DeleteBookmarks(in.IDs)
+		return nil
+	})
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]int{"deleted": n})
+}
+
 func (s *Server) handleReorderBookmarks(w http.ResponseWriter, r *http.Request) {
 	var in orderInput
 	if err := decodeJSON(w, r, &in, 64<<10); err != nil {

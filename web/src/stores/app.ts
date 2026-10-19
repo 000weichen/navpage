@@ -49,6 +49,9 @@ export const useAppStore = defineStore('app', () => {
   // 请求页面滚动到某个分组（seq 递增以便重复点击同一分组也能触发）
   const scrollRequest = ref({ id: '', seq: 0 })
   const editMode = ref(false)
+  // 批量选择模式：点击书签切换选中，不打开链接；与编辑模式互斥
+  const selectMode = ref(false)
+  const selected = ref(new Set<string>())
   const status = ref<Record<string, StatusResult>>({})
   const networkOverride = ref<NetworkMode | ''>(readLocal('np.network') as NetworkMode | '')
   // 正在拖拽的书签所在分组 ID，空字符串表示没有拖拽
@@ -86,7 +89,10 @@ export const useAppStore = defineStore('app', () => {
       version.value = bs.version
       settings.value = bs.data.settings
       groups.value = bs.data.groups
-      if (!bs.admin) editMode.value = false
+      if (!bs.admin) {
+        editMode.value = false
+        setSelectMode(false)
+      }
       document.title = bs.data.settings.title
       await nextTick()
     } finally {
@@ -125,6 +131,7 @@ export const useAppStore = defineStore('app', () => {
   async function logout() {
     await api.logout()
     editMode.value = false
+    setSelectMode(false)
     status.value = {}
     await load(true)
   }
@@ -204,6 +211,32 @@ export const useAppStore = defineStore('app', () => {
     const g = groupOf(id)
     if (g) g.bookmarks = g.bookmarks.filter((b) => b.id !== id)
   }
+
+  // ---- 批量选择 ----
+  function setSelectMode(on: boolean) {
+    selectMode.value = on
+    selected.value.clear()
+    if (on) editMode.value = false
+  }
+
+  function toggleSelected(id: string, on = !selected.value.has(id)) {
+    if (on) selected.value.add(id)
+    else selected.value.delete(id)
+  }
+
+  /** 批量删除书签（一次请求），并从本地数据和选择中移除。 */
+  async function deleteBookmarks(ids: string[]) {
+    const res = await api.deleteBookmarks(ids)
+    const del = new Set(ids)
+    for (const g of groups.value) g.bookmarks = g.bookmarks.filter((b) => !del.has(b.id))
+    ids.forEach((id) => selected.value.delete(id))
+    return res.deleted
+  }
+
+  // 进入编辑模式时退出选择模式
+  watch(editMode, (on) => {
+    if (on && selectMode.value) setSelectMode(false)
+  })
 
   /** 把分组内当前本地书签顺序保存到后端（拖拽后调用）。 */
   async function persistBookmarkOrder(groupId: string) {
@@ -295,7 +328,8 @@ export const useAppStore = defineStore('app', () => {
 
   return {
     loading, loadError, admin, docker, version, settings, groups, activeGroupId, activeGroup, scrollRequest,
-    editMode, status, networkOverride, networkMode, useInternal, dragSource, sidebarCollapsed,
+    editMode, selectMode, selected, setSelectMode, toggleSelected, deleteBookmarks,
+    status, networkOverride, networkMode, useInternal, dragSource, sidebarCollapsed,
     hrefOf, findGroup, groupOf, load, selectGroup, login, logout,
     createGroup, updateGroup, deleteGroup, persistGroupOrder,
     createBookmark, updateBookmark, deleteBookmark, persistBookmarkOrder, moveBookmark, batchAdd,

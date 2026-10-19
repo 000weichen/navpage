@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Globe, House, LogIn, LogOut, Menu, Radar, Search, Settings, SquarePen } from 'lucide-vue-next'
+import { Globe, House, ListChecks, LogIn, LogOut, Menu, Radar, Search, Settings, SquarePen } from 'lucide-vue-next'
 import type { NetworkMode } from '../types'
 import { useAppStore } from '../stores/app'
 import { errMsg, useUiStore } from '../stores/ui'
@@ -54,6 +54,17 @@ async function logout() {
       <span class="txt">{{ netLabel }}</span>
     </button>
     <template v-if="store.admin">
+      <button
+        type="button"
+        class="chip-btn"
+        :class="{ active: store.selectMode }"
+        :aria-pressed="store.selectMode"
+        title="批量选择：选中多个书签后删除"
+        @click="store.setSelectMode(!store.selectMode)"
+      >
+        <ListChecks :size="16" />
+        <span class="txt">{{ store.selectMode ? '完成' : '选择' }}</span>
+      </button>
       <button
         type="button"
         class="chip-btn"
