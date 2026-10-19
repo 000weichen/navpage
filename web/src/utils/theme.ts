@@ -94,14 +94,9 @@ export function themeVars(t: Theme, dark: boolean): Record<string, string> {
     '--card-shadow': shadow,
     '--card-shadow-hover': shadowHover,
     '--card-text-shadow': transparent ? '0 1px 3px rgba(0, 0, 0, 0.55)' : 'none',
-    // 侧边栏：类似 macOS Finder / 音乐的 vibrancy 材质，选中行为中性灰而非主题色
-    '--sidebar-bg': dark ? 'rgba(30, 30, 32, 0.72)' : 'rgba(246, 246, 248, 0.72)',
-    '--sidebar-border': dark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(0, 0, 0, 0.06)',
-    '--sidebar-hover': dark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.04)',
-    '--sidebar-active-bg': dark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)',
-    '--sidebar-fg': dark ? '#f5f5f7' : '#1d1d1f',
-    '--sidebar-muted': dark ? 'rgba(235, 235, 245, 0.6)' : 'rgba(60, 60, 67, 0.6)',
-    '--sidebar-tertiary': dark ? 'rgba(235, 235, 245, 0.3)' : 'rgba(60, 60, 67, 0.3)',
+    // 透明 / 实色卡片不加背景滤镜：否则 saturate 会把背后的壁纸“染”出色块
+    '--card-filter': t.cardStyle === 'glass' ? 'blur(24px) saturate(1.8)' : 'none',
+    ...sidebarVars(t, dark, bgText),
     '--panel-bg': dark ? 'rgba(28, 28, 34, 0.94)' : 'rgba(255, 255, 255, 0.96)',
     '--panel-fg': dark ? '#f4f4f5' : '#1e293b',
     '--panel-muted': dark ? '#a1a1aa' : '#64748b',
@@ -112,6 +107,56 @@ export function themeVars(t: Theme, dark: boolean): Record<string, string> {
     '--radius-sm': `${Math.max(4, Math.round(t.radius * 0.6))}px`,
     '--icon-size': `${iconSize}px`,
     '--grid-cols': cols,
+  }
+}
+
+/** 低于这个不透明度时，侧边栏的文字改用「背景上的文字颜色」，否则深色壁纸上会看不清。 */
+export const SIDEBAR_SEE_THROUGH = 0.35
+
+/** 侧边栏为透明，或不透明度低到文字需要直接压在壁纸上显示。 */
+export function sidebarSeeThrough(t: Theme): boolean {
+  return t.sidebarStyle === 'transparent' || t.sidebarOpacity < SIDEBAR_SEE_THROUGH
+}
+
+/**
+ * 侧边栏的 CSS 变量。毛玻璃 / 实色默认参考 macOS Finder 的 vibrancy 材质，选中行为中性灰；
+ * 透明（或很低的不透明度）时文字跟随背景文字颜色并加阴影，悬停 / 选中改用半透明白色。
+ */
+function sidebarVars(t: Theme, dark: boolean, bgText: string): Record<string, string> {
+  const opacity = Math.min(1, Math.max(0, t.sidebarOpacity))
+  const base = dark ? '30, 30, 32' : '246, 246, 248'
+  const style = t.sidebarStyle
+  const shadow = '0 8px 32px rgba(0, 0, 0, 0.12)'
+
+  if (sidebarSeeThrough(t)) {
+    const mix = (p: number) => `color-mix(in srgb, ${bgText} ${p}%, transparent)`
+    return {
+      '--sidebar-bg': style === 'transparent' ? 'transparent' : `rgba(${base}, ${opacity})`,
+      '--sidebar-filter': style === 'glass' ? 'blur(40px) saturate(1.8)' : 'none',
+      '--sidebar-border': style === 'transparent' ? 'transparent' : 'rgba(255, 255, 255, 0.16)',
+      '--sidebar-shadow': style === 'transparent' ? 'none' : shadow,
+      '--sidebar-hover': 'rgba(255, 255, 255, 0.10)',
+      '--sidebar-active-bg': 'rgba(255, 255, 255, 0.18)',
+      '--sidebar-fg': bgText,
+      '--sidebar-muted': mix(80),
+      '--sidebar-tertiary': mix(60),
+      '--sidebar-text-shadow': '0 1px 3px rgba(0, 0, 0, 0.5)',
+    }
+  }
+  return {
+    '--sidebar-bg': `rgba(${base}, ${opacity})`,
+    '--sidebar-filter': style === 'glass' ? 'blur(40px) saturate(1.8)' : 'none',
+    '--sidebar-border':
+      style === 'solid'
+        ? dark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.05)'
+        : dark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(0, 0, 0, 0.06)',
+    '--sidebar-shadow': shadow,
+    '--sidebar-hover': dark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.04)',
+    '--sidebar-active-bg': dark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)',
+    '--sidebar-fg': dark ? '#f5f5f7' : '#1d1d1f',
+    '--sidebar-muted': dark ? 'rgba(235, 235, 245, 0.6)' : 'rgba(60, 60, 67, 0.6)',
+    '--sidebar-tertiary': dark ? 'rgba(235, 235, 245, 0.3)' : 'rgba(60, 60, 67, 0.3)',
+    '--sidebar-text-shadow': 'none',
   }
 }
 

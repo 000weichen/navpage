@@ -124,6 +124,11 @@ func TestMigrateFillsDefaults(t *testing.T) {
 	if d.Settings.Theme.IconSize != DefaultSettings().Theme.IconSize || len(d.Settings.Search.Engines) == 0 {
 		t.Fatal("缺失字段应补默认值")
 	}
+	// 旧数据没有侧边栏字段：保持原来的毛玻璃悬浮样式
+	if d.Settings.Theme.SidebarStyle != "glass" || d.Settings.Theme.SidebarOpacity != 0.72 ||
+		d.Settings.Theme.SidebarLayout != "floating" || d.Settings.Theme.SidebarAlign != "top" {
+		t.Fatalf("侧边栏默认值错误: %+v", d.Settings.Theme)
+	}
 	b := d.Groups[0].Bookmarks[0]
 	if b.ID == "" || b.URL != "https://example.com" || b.Icon.Type != "auto" {
 		t.Fatalf("书签未规整: %+v", b)
@@ -239,6 +244,11 @@ func TestSettingsNormalize(t *testing.T) {
 	normalizeSettings(&s)
 	if s.Theme.Radius != 32 || s.Theme.Primary != "#3b82f6" || s.Background.URL != "" || s.Background.Upload != "" {
 		t.Fatalf("设置未校正: %+v", s)
+	}
+	s.Theme.SidebarStyle, s.Theme.SidebarOpacity, s.Theme.SidebarLayout, s.Theme.SidebarAlign = "neon", 3, "left", "middle"
+	normalizeSettings(&s)
+	if s.Theme.SidebarStyle != "glass" || s.Theme.SidebarOpacity != 1 || s.Theme.SidebarLayout != "floating" || s.Theme.SidebarAlign != "top" {
+		t.Fatalf("侧边栏设置未校正: %+v", s.Theme)
 	}
 	if len(s.Search.Engines) != 1 || s.Search.Engine != "ok" {
 		t.Fatalf("搜索引擎校正错误: %+v", s.Search)

@@ -90,6 +90,35 @@ describe('theme', () => {
     expect(tr['--card-bg']).toBe('transparent')
     expect(tr['--fg']).toBe('#ffcc00')
     expect(themeVars({ ...t, cardStyle: 'solid' }, false)['--card-blur']).toBe('0px')
+    // 透明卡片不加背景滤镜，否则壁纸会被“染色”
+    expect(tr['--card-filter']).toBe('none')
+    expect(v['--card-filter']).toContain('blur(24px)')
+  })
+
+  it('侧边栏样式', () => {
+    const t = defaultSettings().theme
+    // 默认：毛玻璃，深色文字
+    const glass = themeVars(t, false)
+    expect(glass['--sidebar-bg']).toBe('rgba(246, 246, 248, 0.72)')
+    expect(glass['--sidebar-filter']).toContain('blur(40px)')
+    expect(glass['--sidebar-fg']).toBe('#1d1d1f')
+
+    // 透明：无背景、无滤镜、无阴影，文字跟随背景文字颜色
+    const tr = themeVars({ ...t, sidebarStyle: 'transparent', textColor: '#ffcc00' }, false)
+    expect(tr['--sidebar-bg']).toBe('transparent')
+    expect(tr['--sidebar-filter']).toBe('none')
+    expect(tr['--sidebar-shadow']).toBe('none')
+    expect(tr['--sidebar-fg']).toBe('#ffcc00')
+    expect(tr['--sidebar-text-shadow']).not.toBe('none')
+
+    // 毛玻璃但不透明度很低：保留磨砂，文字改为背景文字颜色
+    const thin = themeVars({ ...t, sidebarOpacity: 0.1 }, false)
+    expect(thin['--sidebar-bg']).toBe('rgba(246, 246, 248, 0.1)')
+    expect(thin['--sidebar-filter']).toContain('blur')
+    expect(thin['--sidebar-fg']).toBe('#ffffff')
+
+    // 实色：不加磨砂
+    expect(themeVars({ ...t, sidebarStyle: 'solid', sidebarOpacity: 1 }, true)['--sidebar-filter']).toBe('none')
   })
 })
 

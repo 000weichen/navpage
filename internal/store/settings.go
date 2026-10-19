@@ -26,6 +26,7 @@ func DefaultSettings() Settings {
 			Mode: "auto", Preset: "glass", Primary: "#3b82f6", CardStyle: "glass",
 			CardOpacity: 0.55, Radius: 14, IconSize: 44, Columns: 0, TextColor: "",
 			CardLayout: "row", ShowDesc: true,
+			SidebarStyle: "glass", SidebarOpacity: 0.72, SidebarLayout: "floating", SidebarAlign: "top",
 		},
 		Background: Background{
 			Type: "bing", Color: "#1e293b",
@@ -139,6 +140,10 @@ func normalizeSettings(s *Settings) {
 		t.TextColor = normColor(t.TextColor, "")
 	}
 	t.CardLayout = oneOf(t.CardLayout, def.Theme.CardLayout, "row", "tile")
+	t.SidebarStyle = oneOf(t.SidebarStyle, def.Theme.SidebarStyle, "glass", "solid", "transparent")
+	t.SidebarOpacity = clampF(t.SidebarOpacity, 0, 1)
+	t.SidebarLayout = oneOf(t.SidebarLayout, def.Theme.SidebarLayout, "floating", "docked")
+	t.SidebarAlign = oneOf(t.SidebarAlign, def.Theme.SidebarAlign, "top", "center", "bottom")
 
 	b := &s.Background
 	b.Type = oneOf(b.Type, def.Background.Type, "bing", "upload", "url", "color", "gradient")

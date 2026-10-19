@@ -51,7 +51,17 @@ export interface Theme {
   textColor: string
   cardLayout: CardLayout
   showDesc: boolean
+  sidebarStyle: CardStyle
+  sidebarOpacity: number
+  sidebarLayout: SidebarLayout
+  sidebarAlign: SidebarAlign
 }
+
+/** floating：四周留白的悬浮圆角面板；docked：贴着屏幕左边。 */
+export type SidebarLayout = 'floating' | 'docked'
+
+/** 分组列表在侧边栏中的垂直位置（标题始终在顶部，收起按钮始终在底部）。 */
+export type SidebarAlign = 'top' | 'center' | 'bottom'
 
 export type BackgroundType = 'bing' | 'upload' | 'url' | 'color' | 'gradient'
 

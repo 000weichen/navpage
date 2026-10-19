@@ -7,6 +7,7 @@ export function defaultSettings(): Settings {
     theme: {
       mode: 'auto', preset: 'glass', primary: '#3b82f6', cardStyle: 'glass', cardOpacity: 0.55,
       radius: 14, iconSize: 44, columns: 0, textColor: '', cardLayout: 'row', showDesc: true,
+      sidebarStyle: 'glass', sidebarOpacity: 0.72, sidebarLayout: 'floating', sidebarAlign: 'top',
     },
     background: {
       type: 'bing', upload: '', url: '', color: '#1e293b',

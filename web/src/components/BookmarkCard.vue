@@ -131,8 +131,8 @@ function onContextMenu(e: MouseEvent) {
   padding: 12px 14px;
   border-radius: var(--radius);
   background-color: var(--card-bg);
-  -webkit-backdrop-filter: blur(var(--card-blur)) saturate(1.8);
-  backdrop-filter: blur(var(--card-blur)) saturate(1.8);
+  -webkit-backdrop-filter: var(--card-filter);
+  backdrop-filter: var(--card-filter);
   border: 0.5px solid var(--card-border);
   box-shadow: var(--card-shadow);
   color: var(--fg);

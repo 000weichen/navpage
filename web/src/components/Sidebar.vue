@@ -5,12 +5,15 @@ import type { Group } from '../types'
 import { moveItem, useSortable } from '../composables/useSortable'
 import { useAppStore } from '../stores/app'
 import { errMsg, useUiStore } from '../stores/ui'
+import { sidebarSeeThrough } from '../utils/theme'
 import DropZone from './DropZone.vue'
 import GroupIcon from './GroupIcon.vue'
 
 const store = useAppStore()
 const ui = useUiStore()
 const collapsed = computed(() => store.sidebarCollapsed)
+const theme = computed(() => store.settings.theme)
+const seeThrough = computed(() => sidebarSeeThrough(theme.value))
 const listEl = ref<HTMLElement | null>(null)
 
 // 编辑模式下拖拽分组排序；书签拖到分组上的跨组移动由每个分组的 DropZone 接收
@@ -61,46 +64,55 @@ function onContextMenu(e: MouseEvent, g: Group) {
 
 <template>
   <div v-if="ui.drawerOpen" class="backdrop" @click="ui.drawerOpen = false" />
-  <aside class="sidebar" :class="{ collapsed, open: ui.drawerOpen }" aria-label="分组导航">
+  <aside
+    class="sidebar"
+    :class="[
+      'align-' + theme.sidebarAlign,
+      { collapsed, open: ui.drawerOpen, docked: theme.sidebarLayout === 'docked', 'see-through': seeThrough },
+    ]"
+    aria-label="分组导航"
+  >
     <div class="brand">
       <img :src="'/favicon.svg'" alt="" width="28" height="28" />
       <span class="name">{{ store.settings.title }}</span>
     </div>
 
     <nav class="groups">
-      <p class="section">分组</p>
-      <div v-if="store.loading" class="loading">
-        <div v-for="i in 4" :key="i" class="skeleton sk" />
+      <div class="groups-inner">
+        <p class="section">分组</p>
+        <div v-if="store.loading" class="loading">
+          <div v-for="i in 4" :key="i" class="skeleton sk" />
+        </div>
+        <ul v-show="!store.loading" ref="listEl" class="list">
+          <li v-for="g in store.groups" :key="g.id" class="item-wrap">
+            <button
+              type="button"
+              class="item"
+              :class="{ active: store.activeGroup?.id === g.id }"
+              :aria-current="store.activeGroup?.id === g.id ? 'page' : undefined"
+              :title="g.name"
+              @click="select(g.id)"
+              @contextmenu="onContextMenu($event, g)"
+            >
+              <span class="ico"><GroupIcon :icon="g.icon" :size="18" /></span>
+              <span class="label">{{ g.name }}</span>
+              <EyeOff v-if="g.private" class="meta" :size="13" aria-label="私密分组" />
+              <span class="meta count">{{ g.bookmarks.length }}</span>
+            </button>
+            <button
+              v-if="store.editMode"
+              type="button"
+              class="edit"
+              :aria-label="'编辑分组 ' + g.name"
+              @click="ui.editGroup(g)"
+            >
+              <Pencil :size="14" />
+            </button>
+            <DropZone :group-id="g.id" :active="!!store.dragSource && store.dragSource !== g.id" />
+          </li>
+        </ul>
+        <p v-if="store.dragSource" class="hint">拖到其他分组上可移动书签</p>
       </div>
-      <ul v-show="!store.loading" ref="listEl" class="list">
-        <li v-for="g in store.groups" :key="g.id" class="item-wrap">
-          <button
-            type="button"
-            class="item"
-            :class="{ active: store.activeGroup?.id === g.id }"
-            :aria-current="store.activeGroup?.id === g.id ? 'page' : undefined"
-            :title="g.name"
-            @click="select(g.id)"
-            @contextmenu="onContextMenu($event, g)"
-          >
-            <span class="ico"><GroupIcon :icon="g.icon" :size="18" /></span>
-            <span class="label">{{ g.name }}</span>
-            <EyeOff v-if="g.private" class="meta" :size="13" aria-label="私密分组" />
-            <span class="meta count">{{ g.bookmarks.length }}</span>
-          </button>
-          <button
-            v-if="store.editMode"
-            type="button"
-            class="edit"
-            :aria-label="'编辑分组 ' + g.name"
-            @click="ui.editGroup(g)"
-          >
-            <Pencil :size="14" />
-          </button>
-          <DropZone :group-id="g.id" :active="!!store.dragSource && store.dragSource !== g.id" />
-        </li>
-      </ul>
-      <p v-if="store.dragSource" class="hint">拖到其他分组上可移动书签</p>
     </nav>
 
     <div class="foot">
@@ -136,13 +148,22 @@ function onContextMenu(e: MouseEvent, g: Group) {
   margin: 10px 0 10px 10px;
   border-radius: 18px;
   background: var(--sidebar-bg);
-  -webkit-backdrop-filter: blur(40px) saturate(1.8);
-  backdrop-filter: blur(40px) saturate(1.8);
+  -webkit-backdrop-filter: var(--sidebar-filter);
+  backdrop-filter: var(--sidebar-filter);
   border: 0.5px solid var(--sidebar-border);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--sidebar-shadow);
   color: var(--sidebar-fg);
+  text-shadow: var(--sidebar-text-shadow);
   overflow: hidden;
   transition: width 0.3s var(--spring);
+}
+/* 贴边样式：占满整个高度，只保留右侧分隔线 */
+.sidebar.docked {
+  height: 100%;
+  margin: 0;
+  border-radius: 0;
+  border-width: 0 0.5px 0 0;
+  box-shadow: none;
 }
 .sidebar.collapsed {
   width: 64px;
@@ -184,8 +205,20 @@ function onContextMenu(e: MouseEvent, g: Group) {
 }
 .groups {
   flex: 1;
+  display: flex;
+  flex-direction: column;
   overflow-y: auto;
   padding: 0 10px;
+}
+/* 分组列表的位置：用自动外边距而不是 justify-content，分组很多超出高度时仍能滚动到第一项 */
+.groups-inner {
+  flex-shrink: 0;
+}
+.align-center .groups-inner {
+  margin-block: auto;
+}
+.align-bottom .groups-inner {
+  margin-top: auto;
 }
 .list {
   list-style: none;
@@ -318,7 +351,8 @@ function onContextMenu(e: MouseEvent, g: Group) {
 
 @media (max-width: 768px) {
   .sidebar,
-  .sidebar.collapsed {
+  .sidebar.collapsed,
+  .sidebar.docked {
     position: fixed;
     left: 0;
     top: 0;
@@ -337,6 +371,18 @@ function onContextMenu(e: MouseEvent, g: Group) {
   .sidebar.open {
     transform: none;
     box-shadow: 0 0 40px rgba(0, 0, 0, 0.35);
+  }
+  /* 手机上侧边栏是盖在内容上的抽屉，始终用不透明面板：透明样式的白字和阴影在这里改回面板配色 */
+  .sidebar.see-through {
+    /* 面板背景有少量透明，需要磨砂才不会透出后面的书签 */
+    --sidebar-filter: blur(20px) saturate(1.4);
+    --sidebar-fg: var(--panel-fg);
+    --sidebar-muted: var(--panel-muted);
+    --sidebar-tertiary: var(--panel-muted);
+    --sidebar-hover: var(--hover-bg);
+    --sidebar-active-bg: rgba(var(--primary-rgb), 0.12);
+    --sidebar-border: var(--panel-border);
+    text-shadow: none;
   }
   .collapsed .name,
   .collapsed .label,

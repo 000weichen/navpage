@@ -63,6 +63,11 @@ type Theme struct {
 	TextColor   string  `json:"textColor"`  // 背景上文字颜色，空 = 自动
 	CardLayout  string  `json:"cardLayout"` // row | tile
 	ShowDesc    bool    `json:"showDesc"`
+	// 侧边栏外观，独立于卡片和预设主题
+	SidebarStyle   string  `json:"sidebarStyle"` // glass | solid | transparent
+	SidebarOpacity float64 `json:"sidebarOpacity"`
+	SidebarLayout  string  `json:"sidebarLayout"` // floating（悬浮圆角）| docked（贴边）
+	SidebarAlign   string  `json:"sidebarAlign"`  // 分组列表在侧边栏中的位置：top | center | bottom
 }
 
 // Gradient 渐变背景。

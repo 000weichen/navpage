@@ -19,6 +19,10 @@
   --sidebar-fg: #1d1d1f;
   --sidebar-muted: rgba(60, 60, 67, 0.6);
   --sidebar-tertiary: rgba(60, 60, 67, 0.3);
+  --sidebar-filter: blur(40px) saturate(1.8);
+  --sidebar-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+  --sidebar-text-shadow: none;
+  --card-filter: blur(24px) saturate(1.8);
   --panel-bg: rgba(255, 255, 255, 0.96);
   --panel-fg: #1e293b;
   --panel-muted: #64748b;

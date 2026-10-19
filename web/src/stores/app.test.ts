@@ -171,6 +171,22 @@ describe('Sidebar', () => {
     expect(w.findAll('.list button.item')[1].attributes('aria-current')).toBe('page')
     w.unmount()
   })
+
+  it('侧边栏的分组位置、形状和透明样式', async () => {
+    const s = useAppStore()
+    await s.load()
+    const w = mount(Sidebar)
+    const aside = () => w.get('aside.sidebar').classes()
+    expect(aside()).toContain('align-top')
+    expect(aside()).not.toContain('docked')
+    s.settings.theme.sidebarAlign = 'bottom'
+    s.settings.theme.sidebarLayout = 'docked'
+    s.settings.theme.sidebarStyle = 'transparent'
+    await nextTick()
+    expect(aside()).toEqual(expect.arrayContaining(['align-bottom', 'docked', 'see-through']))
+    expect(aside()).not.toContain('align-top')
+    w.unmount()
+  })
 })
 
 describe('首屏数据', () => {

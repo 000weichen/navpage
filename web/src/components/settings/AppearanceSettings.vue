@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useAppStore } from '../../stores/app'
-import type { CardLayout, CardStyle, ThemeMode } from '../../types'
-import { presets, type Preset } from '../../utils/theme'
+import type { CardLayout, CardStyle, SidebarAlign, SidebarLayout, ThemeMode } from '../../types'
+import { presets, sidebarSeeThrough, type Preset } from '../../utils/theme'
 import ColorInput from '../ui/ColorInput.vue'
 import Segmented from '../ui/Segmented.vue'
 import Slider from '../ui/Slider.vue'
@@ -26,6 +26,17 @@ const layouts: { value: CardLayout; label: string }[] = [
   { value: 'tile', label: '方块（图标在上）' },
 ]
 const swatches = ['#3b82f6', '#6366f1', '#8b5cf6', '#ec4899', '#ef4444', '#f59e0b', '#10b981', '#06b6d4', '#0f172a']
+// 侧边栏设置不属于预设主题，修改时不标记为「自定义」
+const sidebarLayouts: { value: SidebarLayout; label: string }[] = [
+  { value: 'floating', label: '悬浮圆角' },
+  { value: 'docked', label: '贴边' },
+]
+const sidebarAligns: { value: SidebarAlign; label: string }[] = [
+  { value: 'top', label: '靠上' },
+  { value: 'center', label: '居中' },
+  { value: 'bottom', label: '靠下' },
+]
+const seeThrough = computed(() => sidebarSeeThrough(theme.value))
 
 function applyPreset(p: Preset) {
   Object.assign(store.settings.theme, p.theme, { preset: p.id })
@@ -95,6 +106,32 @@ function custom() {
       <Segmented v-model="theme.cardLayout" :options="layouts" label="卡片布局" @update:model-value="custom" />
     </div>
     <Switch v-if="theme.cardLayout === 'row'" v-model="theme.showDesc" label="显示书签描述" />
+
+    <div class="field">
+      <span class="field-label">侧边栏样式</span>
+      <Segmented v-model="theme.sidebarStyle" :options="styles" label="侧边栏样式" />
+    </div>
+    <Slider
+      v-if="theme.sidebarStyle !== 'transparent'"
+      v-model="theme.sidebarOpacity"
+      label="侧边栏不透明度"
+      :min="0"
+      :max="1"
+      :step="0.05"
+      percent
+    />
+    <div class="field">
+      <span class="field-label">侧边栏形状</span>
+      <Segmented v-model="theme.sidebarLayout" :options="sidebarLayouts" label="侧边栏形状" />
+    </div>
+    <div class="field">
+      <span class="field-label">侧边栏分组位置</span>
+      <Segmented v-model="theme.sidebarAlign" :options="sidebarAligns" label="侧边栏分组位置" />
+      <span class="field-hint">
+        <template v-if="seeThrough">文字直接显示在壁纸上，颜色跟随下方的「背景上的文字颜色」。</template>
+        手机上侧边栏是弹出的抽屉，始终使用不透明背景。
+      </span>
+    </div>
 
     <Slider v-model="theme.radius" label="圆角" :min="0" :max="32" unit="px" @update:model-value="custom" />
     <Slider v-model="theme.iconSize" label="图标大小" :min="24" :max="96" :step="2" unit="px" @update:model-value="custom" />
