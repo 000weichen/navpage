@@ -115,7 +115,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 .skeleton-grid .grid {
   display: grid;
   grid-template-columns: var(--grid-cols);
-  gap: 14px;
+  gap: var(--grid-gap);
 }
 .sk-title {
   width: 160px;

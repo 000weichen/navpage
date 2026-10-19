@@ -25,7 +25,7 @@ const ui = useUiStore()
 .toasts {
   position: fixed;
   left: 50%;
-  bottom: 24px;
+  bottom: calc(24px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   z-index: 300;
   display: flex;

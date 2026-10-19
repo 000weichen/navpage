@@ -78,8 +78,7 @@ export function themeVars(t: Theme, dark: boolean): Record<string, string> {
       : 'rgba(60, 60, 67, 0.6)'
 
   const iconSize = t.iconSize
-  const minCol = t.cardLayout === 'tile' ? iconSize + 56 : iconSize + 180
-  const cols = t.columns > 0 ? `repeat(${t.columns}, minmax(0, 1fr))` : `repeat(auto-fill, minmax(${minCol}px, 1fr))`
+  const cols = gridColumns(t)
 
   return {
     '--primary': t.primary,
@@ -114,6 +113,25 @@ export function themeVars(t: Theme, dark: boolean): Record<string, string> {
     '--icon-size': `${iconSize}px`,
     '--grid-cols': cols,
   }
+}
+
+/**
+ * 书签网格的列定义，随容器宽度自适应：屏幕放不下设定的列数时自动减少列数，卡片不会被压扁。
+ * 间距读取 CSS 变量 --grid-gap（窄屏更小），与网格的 gap 保持一致。
+ */
+export function gridColumns(t: Theme): string {
+  const tile = t.cardLayout === 'tile'
+  // floor：卡片能完整显示图标和标题的最小宽度；ideal：自动列数时宽屏下的卡片宽度
+  const floor = tile ? Math.max(t.iconSize + 20, 72) : t.iconSize + 110
+  const ideal = tile ? t.iconSize + 56 : t.iconSize + 180
+  // 平分成 n 列时每列的宽度；减 0.1px 避免小数取整后放不下第 n 列
+  const share = (n: number) => `calc((100% - ${n - 1} * var(--grid-gap)) / ${n} - 0.1px)`
+  if (t.columns > 0) {
+    // 固定列数：宽屏正好 N 列；放不下时每列不小于 floor，自动换行
+    return `repeat(auto-fill, minmax(max(${floor}px, ${share(t.columns)}), 1fr))`
+  }
+  // 自动列数：宽屏按 ideal 排列；窄屏尽量保证横向卡片 2 列、方块卡片 4 列
+  return `repeat(auto-fill, minmax(min(${ideal}px, max(${floor}px, ${share(tile ? 4 : 2)})), 1fr))`
 }
 
 /** 字母头像背景色：根据文字哈希得到稳定的色相。 */

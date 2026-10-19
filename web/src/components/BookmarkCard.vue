@@ -145,10 +145,13 @@ function onContextMenu(e: MouseEvent) {
   cursor: pointer;
   user-select: none;
 }
-.card:hover {
-  background-color: var(--card-hover);
-  box-shadow: var(--card-shadow-hover);
-  transform: scale(1.02);
+/* 悬停效果只给鼠标设备：触屏点击后 :hover 会一直保留，卡片停在放大状态 */
+@media (hover: hover) {
+  .card:hover {
+    background-color: var(--card-hover);
+    box-shadow: var(--card-shadow-hover);
+    transform: scale(1.02);
+  }
 }
 .card:active {
   transform: scale(0.97);

@@ -28,11 +28,13 @@
   --radius: 14px;
   --radius-sm: 8px;
   --icon-size: 44px;
-  --grid-cols: repeat(auto-fill, minmax(224px, 1fr));
+  --grid-cols: repeat(auto-fill, minmax(min(224px, max(154px, calc((100% - var(--grid-gap)) / 2 - 0.1px))), 1fr));
   --danger: #ef4444;
   --success: #22c55e;
   --bg-text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
   --sidebar-width: 220px;
+  /* 书签网格间距；--grid-cols 的列宽计算也引用它，所以定义在根元素上 */
+  --grid-gap: 14px;
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', system-ui, 'Segoe UI', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
   font-size: 14px;
   line-height: 1.5;
@@ -66,6 +68,23 @@ textarea {
 
 a {
   color: inherit;
+}
+
+/* 触屏点击时不显示系统的灰色高亮块（按钮和卡片自带按下效果） */
+a,
+button,
+label {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 640px) {
+  :root {
+    --grid-gap: 10px;
+  }
+  /* iOS Safari 在输入框字号小于 16px 时会自动放大页面 */
+  .input {
+    font-size: 16px;
+  }
 }
 
 :focus-visible {

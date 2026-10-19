@@ -164,7 +164,7 @@ function toggleGroup() {
 .grid {
   display: grid;
   grid-template-columns: var(--grid-cols);
-  gap: 14px;
+  gap: var(--grid-gap);
   /* 空分组在编辑模式下也要能接收拖入的书签 */
   min-height: 8px;
 }
@@ -203,9 +203,6 @@ function toggleGroup() {
   padding: 0 4px;
 }
 @media (max-width: 640px) {
-  .grid {
-    gap: 10px;
-  }
   .group-section {
     scroll-margin-top: 60px;
   }

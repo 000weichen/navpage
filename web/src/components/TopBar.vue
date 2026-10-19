@@ -117,12 +117,36 @@ async function logout() {
   .menu-btn {
     display: inline-flex;
   }
+  /* 全面屏手机：避开刘海和圆角（index.html 设置了 viewport-fit=cover） */
   .topbar {
-    padding: 10px 12px;
+    padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left));
+  }
+  /* 手机上滚动时卡片会从按钮下方经过：加一层向下渐隐的模糊，按钮保持清晰 */
+  .topbar::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 -14px;
+    z-index: -1;
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    -webkit-mask-image: linear-gradient(#000 60%, transparent);
+    mask-image: linear-gradient(#000 60%, transparent);
+    pointer-events: none;
   }
   .txt,
   .kbd {
     display: none;
+  }
+}
+/* 管理员登录后顶栏有 8 个按钮，360px 宽的手机上收紧间距 */
+@media (max-width: 400px) {
+  .topbar {
+    gap: 5px;
+  }
+  .topbar :deep(.chip-btn) {
+    min-width: 34px;
+    height: 34px;
+    padding: 0 8px;
   }
 }
 </style>

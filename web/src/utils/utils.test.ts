@@ -79,7 +79,11 @@ describe('theme', () => {
     expect(v['--card-blur']).toBe('24px')
 
     const cols = themeVars({ ...t, columns: 4 }, true)
-    expect(cols['--grid-cols']).toBe('repeat(4, minmax(0, 1fr))')
+    // 固定列数也会在窄屏自动换行，每列不小于卡片最小宽度
+    expect(cols['--grid-cols']).toBe(
+      `repeat(auto-fill, minmax(max(${t.iconSize + 110}px, calc((100% - 3 * var(--grid-gap)) / 4 - 0.1px)), 1fr))`,
+    )
+    expect(themeVars({ ...t, columns: 0, cardLayout: 'tile', iconSize: 60 }, false)['--grid-cols']).toContain('/ 4 - 0.1px')
     expect(cols['--card-bg']).toContain('24, 24, 30')
 
     const tr = themeVars({ ...t, cardStyle: 'transparent', textColor: '#ffcc00' }, false)

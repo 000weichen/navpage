@@ -327,6 +327,8 @@ function onContextMenu(e: MouseEvent, g: Group) {
     margin: 0;
     border-radius: 0 18px 18px 0;
     width: min(280px, 82vw);
+    /* 避开刘海和底部横条 */
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left);
     transform: translateX(-100%);
     transition: transform 0.2s;
     background: var(--panel-bg);

@@ -227,6 +227,16 @@ let openCount = 0
     width: 100% !important;
     border-radius: 16px 16px 0 0;
     max-height: 92vh;
+    /* dvh 随手机浏览器地址栏收起/展开变化，避免底部按钮被遮住 */
+    max-height: 92dvh;
+  }
+  /* 底部弹出时，按钮栏避开 iPhone 底部横条 */
+  .overlay:not(.is-drawer) .foot,
+  .overlay:not(.is-drawer) .body:last-child {
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+  .is-drawer .body {
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
   }
 }
 </style>

@@ -9,6 +9,8 @@ import BookmarkIcon from './BookmarkIcon.vue'
 
 const store = useAppStore()
 const input = ref<HTMLInputElement | null>(null)
+// 触屏设备没有键盘快捷键，占位文字里不提示「按 / 聚焦」
+const hasKeyboard = typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches
 const query = ref('')
 const focused = ref(false)
 const active = ref(-1)
@@ -106,7 +108,7 @@ defineExpose({ focus: () => input.value?.focus() })
         v-model="query"
         class="q"
         type="search"
-        :placeholder="`搜索书签或使用 ${engine?.name ?? ''} 搜索，按 / 聚焦`"
+        :placeholder="`搜索书签或使用 ${engine?.name ?? ''} 搜索${hasKeyboard ? '，按 / 聚焦' : ''}`"
         aria-label="搜索"
         autocomplete="off"
         role="combobox"
@@ -219,6 +221,12 @@ defineExpose({ focus: () => input.value?.focus() })
 }
 .q::placeholder {
   color: var(--fg-muted);
+}
+@media (max-width: 640px) {
+  /* 小于 16px 时 iOS Safari 聚焦会自动放大页面 */
+  .q {
+    font-size: 16px;
+  }
 }
 .q::-webkit-search-cancel-button {
   display: none;
