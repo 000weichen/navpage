@@ -209,6 +209,20 @@ type staticAsset struct {
 
 var compressible = map[string]bool{".js": true, ".css": true, ".html": true, ".svg": true, ".json": true, ".txt": true}
 
+// assetTypes 固定前端产物的 MIME 类型。mime.TypeByExtension 在 Windows 上读注册表，
+// 可能得到错误的值（例如 .svg → image/svg，浏览器会拒绝渲染）。
+var assetTypes = map[string]string{
+	".html":  "text/html; charset=utf-8",
+	".js":    "text/javascript; charset=utf-8",
+	".css":   "text/css; charset=utf-8",
+	".svg":   "image/svg+xml",
+	".json":  "application/json",
+	".png":   "image/png",
+	".ico":   "image/x-icon",
+	".webp":  "image/webp",
+	".woff2": "font/woff2",
+}
+
 // loadAssets 把嵌入的前端文件读入内存并预先 gzip，之后每次请求不再压缩。
 func loadAssets(web fs.FS) map[string]*staticAsset {
 	out := map[string]*staticAsset{}
@@ -221,7 +235,10 @@ func loadAssets(web fs.FS) map[string]*staticAsset {
 			return nil
 		}
 		ext := path.Ext(p)
-		ct := mime.TypeByExtension(ext)
+		ct := assetTypes[ext]
+		if ct == "" {
+			ct = mime.TypeByExtension(ext)
+		}
 		if ct == "" {
 			ct = http.DetectContentType(b)
 		}
