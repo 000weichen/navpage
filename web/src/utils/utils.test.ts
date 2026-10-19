@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest'
+import { fuzzyScore, searchBookmarks } from './fuzzy'
+import { isPrivateHost, pickUrl, resolveUseInternal } from './network'
+import { hexToRgb, onColor, resolveDark, themeVars } from './theme'
+import { looksLikeUrl, normalizeUrl, validateBookmark } from './validate'
+import { matchShortcut } from './shortcuts'
+import { defaultSettings, emptyBookmark } from './defaults'
+import type { Group } from '../types'
+
+describe('fuzzy', () => {
+  it('子串匹配优先于子序列，靠前优先', () => {
+    expect(fuzzyScore('git', 'GitHub')).toBeGreaterThan(fuzzyScore('git', 'My Gitea'))
+    expect(fuzzyScore('gh', 'GitHub')).toBeGreaterThan(0)
+    expect(fuzzyScore('git', 'GitHub')).toBeGreaterThan(fuzzyScore('gh', 'GitHub'))
+    expect(fuzzyScore('xyz', 'GitHub')).toBe(-1)
+    expect(fuzzyScore('', 'x')).toBe(0)
+  })
+
+  it('跨分组搜索书签并排序', () => {
+    const mk = (id: string, title: string, url: string, description = '') => ({
+      ...emptyBookmark(), id, title, url, description,
+    })
+    const groups: Group[] = [
+      { id: 'g1', name: 'A', icon: '', private: false, bookmarks: [mk('1', 'Gitea', 'http://10.0.0.2'), mk('2', '知乎', 'https://zhihu.com')] },
+      { id: 'g2', name: 'B', icon: '', private: false, bookmarks: [mk('3', 'GitHub', 'https://github.com'), mk('4', '文档', 'https://docs.example.com', 'git 教程')] },
+    ]
+    const hits = searchBookmarks(groups, 'git')
+    expect(hits.map((h) => h.bookmark.id).slice(0, 2).sort()).toEqual(['1', '3'])
+    expect(hits.some((h) => h.bookmark.id === '4')).toBe(true)
+    expect(hits.find((h) => h.bookmark.id === '3')?.group.id).toBe('g2')
+    expect(searchBookmarks(groups, 'zhihu')[0].bookmark.id).toBe('2')
+    expect(searchBookmarks(groups, '   ')).toEqual([])
+  })
+})
+
+describe('network', () => {
+  it('识别内网主机', () => {
+    for (const h of ['192.168.1.2', '10.1.2.3', '172.20.0.1', '127.0.0.1', 'localhost', 'nas', 'nas.local', 'router.lan', '100.100.1.1', '[::1]', 'fd12:3456::1']) {
+      expect(isPrivateHost(h), h).toBe(true)
+    }
+    for (const h of ['example.com', '8.8.8.8', '172.32.0.1', '1.1.1.1', 'nav.example.com']) {
+      expect(isPrivateHost(h), h).toBe(false)
+    }
+    expect(isPrivateHost('nav.example.com', ['nav.example.com'])).toBe(true)
+    expect(isPrivateHost('a.lan.example.com', ['*.lan.example.com'])).toBe(true)
+  })
+
+  it('按模式选择地址', () => {
+    const b = { url: 'https://nas.example.com', internalUrl: 'http://192.168.1.2:5000' }
+    expect(resolveUseInternal('auto', '192.168.1.5')).toBe(true)
+    expect(resolveUseInternal('auto', 'nav.example.com')).toBe(false)
+    expect(resolveUseInternal('internal', 'nav.example.com')).toBe(true)
+    expect(resolveUseInternal('external', '192.168.1.5')).toBe(false)
+    expect(pickUrl(b, true)).toBe(b.internalUrl)
+    expect(pickUrl(b, false)).toBe(b.url)
+    expect(pickUrl({ url: '', internalUrl: 'http://x' }, false)).toBe('http://x')
+    expect(pickUrl({ url: 'https://y', internalUrl: '' }, true)).toBe('https://y')
+  })
+})
+
+describe('theme', () => {
+  it('颜色转换', () => {
+    expect(hexToRgb('#fff')).toEqual([255, 255, 255])
+    expect(hexToRgb('#3b82f6')).toEqual([59, 130, 246])
+    expect(hexToRgb('nope')).toBeNull()
+    expect(onColor('#ffffff')).toBe('#111827')
+    expect(onColor('#0f172a')).toBe('#ffffff')
+    expect(resolveDark('auto', true)).toBe(true)
+    expect(resolveDark('light', true)).toBe(false)
+  })
+
+  it('主题映射为 CSS 变量', () => {
+    const t = defaultSettings().theme
+    const v = themeVars({ ...t, radius: 20, iconSize: 50, columns: 0, cardLayout: 'row' }, false)
+    expect(v['--radius']).toBe('20px')
+    expect(v['--icon-size']).toBe('50px')
+    expect(v['--grid-cols']).toContain('auto-fill')
+    expect(v['--card-bg']).toBe(`rgba(255, 255, 255, ${t.cardOpacity})`)
+    expect(v['--card-blur']).toBe('16px')
+
+    const cols = themeVars({ ...t, columns: 4 }, true)
+    expect(cols['--grid-cols']).toBe('repeat(4, minmax(0, 1fr))')
+    expect(cols['--card-bg']).toContain('24, 24, 30')
+
+    const tr = themeVars({ ...t, cardStyle: 'transparent', textColor: '#ffcc00' }, false)
+    expect(tr['--card-bg']).toBe('transparent')
+    expect(tr['--fg']).toBe('#ffcc00')
+    expect(themeVars({ ...t, cardStyle: 'solid' }, false)['--card-blur']).toBe('0px')
+  })
+})
+
+describe('validate', () => {
+  it('补全并校验地址', () => {
+    expect(normalizeUrl('github.com')).toBe('https://github.com')
+    expect(normalizeUrl('192.168.1.2:8096')).toBe('http://192.168.1.2:8096')
+    expect(normalizeUrl('nas:5000')).toBe('http://nas:5000')
+    expect(normalizeUrl('')).toBe('')
+    expect(normalizeUrl('javascript:alert(1)')).toBeNull()
+    expect(normalizeUrl('ftp://x.com')).toBeNull()
+  })
+
+  it('书签表单校验', () => {
+    const b = emptyBookmark()
+    expect(validateBookmark(b).url).toBeTruthy()
+    expect(Object.keys(validateBookmark({ ...b, internalUrl: '10.0.0.1' }))).toHaveLength(0)
+    expect(validateBookmark({ ...b, url: 'javascript:alert(1)' }).url).toBeTruthy()
+    expect(validateBookmark({ ...b, url: 'a.com', title: 'x'.repeat(61) }).title).toBeTruthy()
+    expect(validateBookmark({ ...b, url: 'a.com', icon: { type: 'url', value: 'bad url' } }).icon).toBeTruthy()
+    expect(validateBookmark({ ...b, url: 'a.com', icon: { type: 'upload', value: '' } }).icon).toBeTruthy()
+  })
+
+  it('识别网址输入', () => {
+    expect(looksLikeUrl('github.com')).toBe(true)
+    expect(looksLikeUrl('https://a.b/c?d')).toBe(true)
+    expect(looksLikeUrl('192.168.1.1:8080')).toBe(true)
+    expect(looksLikeUrl('vue 教程')).toBe(false)
+    expect(looksLikeUrl('hello')).toBe(false)
+  })
+})
+
+describe('shortcuts', () => {
+  const ev = (key: string, mods: Partial<KeyboardEvent> = {}, target: EventTarget | null = document.body) =>
+    ({ key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, target, ...mods }) as KeyboardEvent
+
+  it('解析快捷键', () => {
+    expect(matchShortcut(ev('/'))).toBe('search')
+    expect(matchShortcut(ev('k', { ctrlKey: true }))).toBe('palette')
+    expect(matchShortcut(ev('K', { metaKey: true }))).toBe('palette')
+    expect(matchShortcut(ev('k'))).toBeNull()
+    const input = document.createElement('input')
+    expect(matchShortcut(ev('/', {}, input))).toBeNull()
+    // 输入框中 Ctrl+K 仍然可用
+    expect(matchShortcut(ev('k', { ctrlKey: true }, input))).toBe('palette')
+  })
+})

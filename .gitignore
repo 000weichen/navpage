@@ -1,0 +1,11 @@
+# 依赖与构建产物
+web/node_modules/
+internal/webui/dist/*
+!internal/webui/dist/.keep
+build/
+*.exe
+*.tar
+
+# 运行数据与本地配置
+data/
+.env

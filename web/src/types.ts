@@ -1,0 +1,196 @@
+// 与后端 internal/store/models.go 保持一致
+
+export type IconType = 'auto' | 'upload' | 'url' | 'letter'
+
+export interface BookmarkIcon {
+  type: IconType
+  value: string
+}
+
+export interface Bookmark {
+  id: string
+  title: string
+  url: string
+  internalUrl: string
+  description: string
+  icon: BookmarkIcon
+  newTab: boolean
+  statusCheck: boolean
+  private: boolean
+}
+
+export type BookmarkInput = Omit<Bookmark, 'id'>
+
+export interface Group {
+  id: string
+  name: string
+  icon: string
+  private: boolean
+  bookmarks: Bookmark[]
+}
+
+export interface GroupInput {
+  name: string
+  icon: string
+  private: boolean
+}
+
+export type ThemeMode = 'light' | 'dark' | 'auto'
+export type CardStyle = 'glass' | 'solid' | 'transparent'
+export type CardLayout = 'row' | 'tile'
+
+export interface Theme {
+  mode: ThemeMode
+  preset: string
+  primary: string
+  cardStyle: CardStyle
+  cardOpacity: number
+  radius: number
+  iconSize: number
+  columns: number
+  textColor: string
+  cardLayout: CardLayout
+  showDesc: boolean
+}
+
+export type BackgroundType = 'bing' | 'upload' | 'url' | 'color' | 'gradient'
+
+export interface Background {
+  type: BackgroundType
+  upload: string
+  url: string
+  color: string
+  gradient: { from: string; to: string; angle: number }
+  blur: number
+  mask: number
+}
+
+export interface Engine {
+  id: string
+  name: string
+  url: string
+}
+
+export interface SearchSettings {
+  enabled: boolean
+  engine: string
+  engines: Engine[]
+  newTab: boolean
+}
+
+export type WeatherProvider = 'openmeteo' | 'qweather'
+
+export interface WeatherSettings {
+  enabled: boolean
+  provider: WeatherProvider
+  city: string
+  useCoords: boolean
+  lat: number
+  lon: number
+}
+
+export interface Widgets {
+  clock: boolean
+  showSeconds: boolean
+  hour12: boolean
+  date: boolean
+  hitokoto: boolean
+  weather: WeatherSettings
+}
+
+export type NetworkMode = 'auto' | 'internal' | 'external'
+
+export interface Settings {
+  title: string
+  theme: Theme
+  background: Background
+  search: SearchSettings
+  widgets: Widgets
+  layout: { sidebarCollapsed: boolean; maxWidth: number }
+  network: { mode: NetworkMode; internalHosts: string[] }
+}
+
+export interface AppData {
+  version: number
+  settings: Settings
+  groups: Group[]
+}
+
+export interface Bootstrap {
+  admin: boolean
+  docker: boolean
+  version: string
+  data: AppData
+}
+
+export interface StatusResult {
+  online: boolean
+  code?: number
+  latency: number
+  error?: string
+  checkedAt: string
+}
+
+export type WeatherIcon = 'clear' | 'partly' | 'cloudy' | 'overcast' | 'fog' | 'drizzle' | 'rain' | 'snow' | 'thunder'
+
+export interface WeatherData {
+  provider: string
+  location: string
+  temp: number
+  feelsLike: number
+  humidity: number
+  windSpeed: number
+  text: string
+  icon: WeatherIcon
+  isDay: boolean
+  daily: { date: string; max: number; min: number; text: string; icon: WeatherIcon }[]
+  updatedAt: string
+}
+
+export interface Meta {
+  title: string
+  description: string
+  icon: string
+}
+
+export interface ScanResult {
+  ip: string
+  port: number
+  url: string
+  title: string
+  service: string
+  icon: string
+}
+
+export interface ScanSnapshot {
+  id: string
+  targets: string
+  state: 'running' | 'done' | 'canceled'
+  total: number
+  done: number
+  results: ScanResult[]
+  startedAt: string
+  finishedAt?: string
+}
+
+export interface ScanInfo {
+  suggestions: string[]
+  ports: number[]
+  maxHosts: number
+  docker: boolean
+}
+
+export interface DockerContainer {
+  id: string
+  name: string
+  image: string
+  state: string
+  ports: { private: number; public: number; ip: string }[]
+  labelName?: string
+  labelUrl?: string
+}
+
+export interface SecretsView {
+  qweatherKeySet: boolean
+  qweatherHost: string
+}

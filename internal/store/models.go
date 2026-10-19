@@ -1,0 +1,159 @@
+// Package store 负责数据模型与 JSON 文件持久化。
+package store
+
+// CurrentVersion 是当前数据文件格式版本。
+const CurrentVersion = 1
+
+// Data 是 data.json 的完整结构。
+type Data struct {
+	Version  int      `json:"version"`
+	Settings Settings `json:"settings"`
+	Groups   []Group  `json:"groups"`
+}
+
+// Group 是一个书签分组。
+type Group struct {
+	ID        string     `json:"id"`
+	Name      string     `json:"name"`
+	Icon      string     `json:"icon"`
+	Private   bool       `json:"private"`
+	Bookmarks []Bookmark `json:"bookmarks"`
+}
+
+// Icon 描述书签图标来源。Type: auto | upload | url | letter。
+type Icon struct {
+	Type  string `json:"type"`
+	Value string `json:"value"`
+}
+
+// Bookmark 是单个书签。
+type Bookmark struct {
+	ID          string `json:"id"`
+	Title       string `json:"title"`
+	URL         string `json:"url"`
+	InternalURL string `json:"internalUrl"`
+	Description string `json:"description"`
+	Icon        Icon   `json:"icon"`
+	NewTab      bool   `json:"newTab"`
+	StatusCheck bool   `json:"statusCheck"`
+	Private     bool   `json:"private"`
+}
+
+// Settings 是全部界面设置。
+type Settings struct {
+	Title      string     `json:"title"`
+	Theme      Theme      `json:"theme"`
+	Background Background `json:"background"`
+	Search     Search     `json:"search"`
+	Widgets    Widgets    `json:"widgets"`
+	Layout     Layout     `json:"layout"`
+	Network    Network    `json:"network"`
+}
+
+// Theme 主题设置。
+type Theme struct {
+	Mode        string  `json:"mode"` // light | dark | auto
+	Preset      string  `json:"preset"`
+	Primary     string  `json:"primary"`
+	CardStyle   string  `json:"cardStyle"` // glass | solid | transparent
+	CardOpacity float64 `json:"cardOpacity"`
+	Radius      int     `json:"radius"`
+	IconSize    int     `json:"iconSize"`
+	Columns     int     `json:"columns"`    // 0 = 自动
+	TextColor   string  `json:"textColor"`  // 背景上文字颜色，空 = 自动
+	CardLayout  string  `json:"cardLayout"` // row | tile
+	ShowDesc    bool    `json:"showDesc"`
+}
+
+// Gradient 渐变背景。
+type Gradient struct {
+	From  string `json:"from"`
+	To    string `json:"to"`
+	Angle int    `json:"angle"`
+}
+
+// Background 背景设置。
+type Background struct {
+	Type     string   `json:"type"`   // bing | upload | url | color | gradient
+	Upload   string   `json:"upload"` // /uploads/xxx
+	URL      string   `json:"url"`
+	Color    string   `json:"color"`
+	Gradient Gradient `json:"gradient"`
+	Blur     int      `json:"blur"`
+	Mask     float64  `json:"mask"`
+}
+
+// Engine 搜索引擎，URL 中的 %s 会被替换为关键词。
+type Engine struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	URL  string `json:"url"`
+}
+
+// Search 搜索设置。
+type Search struct {
+	Enabled bool     `json:"enabled"`
+	Engine  string   `json:"engine"`
+	Engines []Engine `json:"engines"`
+	NewTab  bool     `json:"newTab"`
+}
+
+// WeatherSettings 天气组件设置。
+type WeatherSettings struct {
+	Enabled   bool    `json:"enabled"`
+	Provider  string  `json:"provider"` // openmeteo | qweather
+	City      string  `json:"city"`
+	UseCoords bool    `json:"useCoords"`
+	Lat       float64 `json:"lat"`
+	Lon       float64 `json:"lon"`
+}
+
+// Widgets 小组件设置。
+type Widgets struct {
+	Clock       bool            `json:"clock"`
+	ShowSeconds bool            `json:"showSeconds"`
+	Hour12      bool            `json:"hour12"`
+	Date        bool            `json:"date"`
+	Hitokoto    bool            `json:"hitokoto"`
+	Weather     WeatherSettings `json:"weather"`
+}
+
+// Layout 布局设置。
+type Layout struct {
+	SidebarCollapsed bool `json:"sidebarCollapsed"`
+	MaxWidth         int  `json:"maxWidth"`
+}
+
+// Network 内外网设置。
+type Network struct {
+	Mode          string   `json:"mode"` // auto | internal | external
+	InternalHosts []string `json:"internalHosts"`
+}
+
+// Public 返回对访客可见的数据：去掉私密分组/书签、内网地址和定位信息。
+func (d Data) Public() Data {
+	out := Data{Version: d.Version, Settings: d.Settings, Groups: make([]Group, 0, len(d.Groups))}
+	out.Settings.Network.InternalHosts = []string{}
+	out.Settings.Widgets.Weather.Lat = 0
+	out.Settings.Widgets.Weather.Lon = 0
+	for _, g := range d.Groups {
+		if g.Private {
+			continue
+		}
+		ng := g
+		ng.Bookmarks = make([]Bookmark, 0, len(g.Bookmarks))
+		for _, b := range g.Bookmarks {
+			if b.Private || b.URL == "" {
+				continue
+			}
+			b.InternalURL = ""
+			ng.Bookmarks = append(ng.Bookmarks, b)
+		}
+		// 原本有书签但全部被过滤的分组，对访客隐藏
+		if len(ng.Bookmarks) == 0 && len(g.Bookmarks) > 0 {
+			continue
+		}
+		out.Groups = append(out.Groups, ng)
+	}
+	return out
+}

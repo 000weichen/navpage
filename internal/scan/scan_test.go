@@ -1,0 +1,116 @@
+package scan
+
+import (
+	"context"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"testing"
+	"time"
+)
+
+func TestParseTargets(t *testing.T) {
+	a, err := ParseTargets("192.168.1.0/24")
+	if err != nil || len(a) != 254 || a[0].String() != "192.168.1.1" || a[253].String() != "192.168.1.254" {
+		t.Fatalf("/24 解析错误: %d %v", len(a), err)
+	}
+	a, err = ParseTargets("10.0.0.0/22")
+	if err != nil || len(a) != 1022 {
+		t.Fatalf("/22 解析错误: %d %v", len(a), err)
+	}
+	if _, err := ParseTargets("10.0.0.0/21"); err == nil {
+		t.Fatal("/21 应超出上限")
+	}
+	a, err = ParseTargets("192.168.1.5, 192.168.1.5 10.0.0.1/32")
+	if err != nil || len(a) != 2 {
+		t.Fatalf("多目标解析错误: %v %v", a, err)
+	}
+	for _, bad := range []string{"", "abc", "::1/120", "300.1.1.1"} {
+		if _, err := ParseTargets(bad); err == nil {
+			t.Errorf("%q 应报错", bad)
+		}
+	}
+	if _, err := NormalizePorts([]int{0}); err == nil {
+		t.Fatal("端口 0 应报错")
+	}
+	if p, _ := NormalizePorts(nil); len(p) != len(DefaultPorts) {
+		t.Fatal("空端口应使用默认值")
+	}
+}
+
+func TestFingerprint(t *testing.T) {
+	cases := []struct {
+		title string
+		hdr   http.Header
+		body  string
+		want  string
+	}{
+		{"Jellyfin", nil, "", "Jellyfin"},
+		{"Home Assistant", nil, "", "Home Assistant"},
+		{"", http.Header{"X-Plex-Protocol": {"1.0"}}, "", "Plex"},
+		{"路由器", nil, `<link href="/luci-static/bootstrap/cascade.css">`, "OpenWrt"},
+		{"随便什么", nil, "hello", ""},
+	}
+	for _, c := range cases {
+		if c.hdr == nil {
+			c.hdr = http.Header{}
+		}
+		if got := Fingerprint(c.title, c.hdr, []byte(c.body)); got != c.want {
+			t.Errorf("%q => %q, want %q", c.title, got, c.want)
+		}
+	}
+}
+
+type fakeIcons struct{}
+
+func (fakeIcons) FetchIcon(ctx context.Context, urls ...string) (string, error) {
+	return "/icons/fake.png", nil
+}
+
+func TestScanLocalhost(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte("<html><head><title>Jellyfin</title></head></html>"))
+	}))
+	defer srv.Close()
+	_, portStr, _ := net.SplitHostPort(srv.Listener.Addr().String())
+	port, _ := strconv.Atoi(portStr)
+
+	l, _ := net.Listen("tcp", "127.0.0.1:0")
+	_, closedStr, _ := net.SplitHostPort(l.Addr().String())
+	closed, _ := strconv.Atoi(closedStr)
+	l.Close()
+
+	s := New(fakeIcons{})
+	snap, err := s.Start("127.0.0.1", []int{port, closed})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Start("127.0.0.1", []int{port}); err != ErrBusy {
+		// 任务可能已经极快完成，此时允许启动新任务
+		if got, _ := s.Get(snap.ID); got.State == "running" {
+			t.Fatal("运行中应拒绝新任务")
+		}
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		got, ok := s.Get(snap.ID)
+		if !ok {
+			t.Fatal("任务丢失")
+		}
+		if got.State == "done" {
+			if got.Done != 2 || len(got.Results) != 1 {
+				t.Fatalf("结果错误: %+v", got)
+			}
+			r := got.Results[0]
+			if r.Service != "Jellyfin" || r.Port != port || r.Icon != "/icons/fake.png" {
+				t.Fatalf("识别错误: %+v", r)
+			}
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("扫描超时")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}

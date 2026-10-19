@@ -1,0 +1,46 @@
+services:
+  navpage:
+    image: navpage:latest
+    build:
+      context: .
+      args:
+        # 构建时的依赖源，国内网络可在 .env 中改为镜像源（见 .env.example）
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org}
+        GOPROXY: ${GOPROXY:-https://proxy.golang.org,direct}
+    container_name: navpage
+    restart: unless-stopped
+    ports:
+      # 宿主机端口可在 .env 中用 NAVPAGE_PORT 修改
+      - "${NAVPAGE_PORT:-3000}:3000"
+    environment:
+      # 管理员密码：在同目录 .env 文件中设置（参考 .env.example）
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?请在 .env 中设置 ADMIN_PASSWORD}
+      TZ: Asia/Shanghai
+      # 通过 HTTPS 反向代理访问时开启，Cookie 仅在 HTTPS 下发送
+      # COOKIE_SECURE: "true"
+      # 位于反向代理之后时开启，登录限流才能识别真实客户端 IP（不要在直接暴露端口时开启）
+      # TRUST_PROXY: "true"
+    volumes:
+      # Linux 上首次部署前执行：mkdir -p data && sudo chown 1000:1000 data
+      - ./data:/data
+
+    # ---- 可选：host 网络模式（仅 Linux）----
+    # 容器直接使用宿主机网络，局域网扫描可自动识别网段。启用时删除上面的 ports。
+    # network_mode: host
+
+    # ---- 可选：Docker 容器发现（推荐配合下方 docker-socket-proxy，只读且只开放容器列表）----
+    #   ENABLE_DOCKER_DISCOVERY: "true"
+    #   DOCKER_HOST: tcp://docker-socket-proxy:2375
+    # 也可以直接挂载 socket（等同于把宿主机 root 权限交给本容器，不推荐）：
+    #   volumes: - /var/run/docker.sock:/var/run/docker.sock:ro
+    #   group_add: ["<宿主机 docker 组的 GID>"]
+
+  # docker-socket-proxy:
+  #   image: tecnativa/docker-socket-proxy:v0.5.0
+  #   container_name: docker-socket-proxy
+  #   restart: unless-stopped
+  #   environment:
+  #     CONTAINERS: 1
+  #     POST: 0
+  #   volumes:
+  #     - /var/run/docker.sock:/var/run/docker.sock:ro

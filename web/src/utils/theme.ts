@@ -1,0 +1,106 @@
+import type { Theme, ThemeMode } from '../types'
+
+export interface Preset {
+  id: string
+  name: string
+  theme: Partial<Theme>
+}
+
+// 预设只改主题相关字段，不影响背景
+export const presets: Preset[] = [
+  { id: 'glass', name: '毛玻璃', theme: { mode: 'auto', primary: '#3b82f6', cardStyle: 'glass', cardOpacity: 0.55, radius: 14, iconSize: 44, cardLayout: 'row', showDesc: true, textColor: '' } },
+  { id: 'night', name: '暗夜', theme: { mode: 'dark', primary: '#8b5cf6', cardStyle: 'glass', cardOpacity: 0.45, radius: 16, iconSize: 44, cardLayout: 'row', showDesc: true, textColor: '' } },
+  { id: 'minimal', name: '极简', theme: { mode: 'light', primary: '#0f172a', cardStyle: 'solid', cardOpacity: 0.92, radius: 10, iconSize: 40, cardLayout: 'row', showDesc: true, textColor: '' } },
+  { id: 'icons', name: '图标墙', theme: { mode: 'auto', primary: '#f59e0b', cardStyle: 'transparent', cardOpacity: 0, radius: 18, iconSize: 60, cardLayout: 'tile', showDesc: false, textColor: '#ffffff' } },
+  { id: 'forest', name: '森林', theme: { mode: 'auto', primary: '#10b981', cardStyle: 'glass', cardOpacity: 0.5, radius: 18, iconSize: 46, cardLayout: 'tile', showDesc: false, textColor: '' } },
+  { id: 'sakura', name: '樱花', theme: { mode: 'light', primary: '#ec4899', cardStyle: 'glass', cardOpacity: 0.62, radius: 20, iconSize: 44, cardLayout: 'row', showDesc: true, textColor: '' } },
+]
+
+export function hexToRgb(hex: string): [number, number, number] | null {
+  let h = hex.trim().replace(/^#/, '')
+  if (h.length === 3 || h.length === 4) h = h.slice(0, 3).split('').map((c) => c + c).join('')
+  if (h.length === 8) h = h.slice(0, 6)
+  if (!/^[0-9a-f]{6}$/i.test(h)) return null
+  const n = parseInt(h, 16)
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+}
+
+export function resolveDark(mode: ThemeMode, systemDark: boolean): boolean {
+  return mode === 'dark' || (mode === 'auto' && systemDark)
+}
+
+/** 主色上的文字颜色：根据亮度选择黑或白，保证对比度。 */
+export function onColor(hex: string): string {
+  const rgb = hexToRgb(hex)
+  if (!rgb) return '#ffffff'
+  const [r, g, b] = rgb.map((v) => {
+    const c = v / 255
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+  return lum > 0.45 ? '#111827' : '#ffffff'
+}
+
+/** 把主题配置转换为 CSS 变量。 */
+export function themeVars(t: Theme, dark: boolean): Record<string, string> {
+  const primary = hexToRgb(t.primary) ?? [59, 130, 246]
+  const base = dark ? '24, 24, 30' : '255, 255, 255'
+  const bgText = t.textColor || '#ffffff'
+  const opacity = Math.min(1, Math.max(0, t.cardOpacity))
+  const transparent = t.cardStyle === 'transparent'
+
+  let cardBg = `rgba(${base}, ${opacity})`
+  let cardBorder = dark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(255, 255, 255, 0.55)'
+  let cardHover = `rgba(${base}, ${Math.min(1, opacity + 0.15)})`
+  let shadow = dark ? '0 6px 24px rgba(0, 0, 0, 0.28)' : '0 6px 24px rgba(15, 23, 42, 0.10)'
+  if (t.cardStyle === 'solid') {
+    cardBorder = dark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(15, 23, 42, 0.06)'
+  }
+  if (transparent) {
+    cardBg = 'transparent'
+    cardBorder = 'transparent'
+    cardHover = 'rgba(255, 255, 255, 0.12)'
+    shadow = 'none'
+  }
+  const fg = transparent ? bgText : dark ? '#f1f5f9' : '#1e293b'
+  const fgMuted = transparent ? 'color-mix(in srgb, ' + bgText + ' 75%, transparent)' : dark ? '#a1a1aa' : '#64748b'
+
+  const iconSize = t.iconSize
+  const minCol = t.cardLayout === 'tile' ? iconSize + 56 : iconSize + 180
+  const cols = t.columns > 0 ? `repeat(${t.columns}, minmax(0, 1fr))` : `repeat(auto-fill, minmax(${minCol}px, 1fr))`
+
+  return {
+    '--primary': t.primary,
+    '--primary-rgb': primary.join(', '),
+    '--on-primary': onColor(t.primary),
+    '--fg': fg,
+    '--fg-muted': fgMuted,
+    '--bg-text': bgText,
+    '--card-bg': cardBg,
+    '--card-hover': cardHover,
+    '--card-border': cardBorder,
+    '--card-blur': t.cardStyle === 'glass' ? '16px' : '0px',
+    '--card-shadow': shadow,
+    '--card-text-shadow': transparent ? '0 1px 3px rgba(0, 0, 0, 0.55)' : 'none',
+    '--sidebar-bg': dark ? 'rgba(20, 20, 26, 0.55)' : 'rgba(255, 255, 255, 0.50)',
+    '--sidebar-fg': dark ? '#e4e4e7' : '#1e293b',
+    '--sidebar-muted': dark ? '#a1a1aa' : '#64748b',
+    '--panel-bg': dark ? 'rgba(28, 28, 34, 0.94)' : 'rgba(255, 255, 255, 0.96)',
+    '--panel-fg': dark ? '#f4f4f5' : '#1e293b',
+    '--panel-muted': dark ? '#a1a1aa' : '#64748b',
+    '--panel-border': dark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(15, 23, 42, 0.10)',
+    '--input-bg': dark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(15, 23, 42, 0.04)',
+    '--hover-bg': dark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 23, 42, 0.06)',
+    '--radius': `${t.radius}px`,
+    '--radius-sm': `${Math.max(4, Math.round(t.radius * 0.6))}px`,
+    '--icon-size': `${iconSize}px`,
+    '--grid-cols': cols,
+  }
+}
+
+/** 字母头像背景色：根据文字哈希得到稳定的色相。 */
+export function letterColor(text: string): string {
+  let h = 0
+  for (const ch of text) h = (h * 31 + ch.codePointAt(0)!) % 360
+  return `hsl(${h}, 62%, 52%)`
+}

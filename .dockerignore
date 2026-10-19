@@ -1,0 +1,15 @@
+.git
+.gitignore
+.env
+data
+build
+*.exe
+*.tar
+web/node_modules
+web/dist
+internal/webui/dist/assets
+internal/webui/dist/index.html
+internal/webui/dist/favicon.svg
+README.md
+docker-compose*.yml
+scripts
