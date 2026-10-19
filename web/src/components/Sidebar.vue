@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ChevronLeft, ChevronRight, EyeOff, FolderPlus, Pencil, Trash2 } from 'lucide-vue-next'
+import { EyeOff, FolderPlus, PanelLeftClose, PanelLeftOpen, Pencil, Trash2 } from 'lucide-vue-next'
 import type { Group } from '../types'
 import { moveItem, useSortable } from '../composables/useSortable'
 import { useAppStore } from '../stores/app'
@@ -68,6 +68,7 @@ function onContextMenu(e: MouseEvent, g: Group) {
     </div>
 
     <nav class="groups">
+      <p class="section">分组</p>
       <div v-if="store.loading" class="loading">
         <div v-for="i in 4" :key="i" class="skeleton sk" />
       </div>
@@ -82,7 +83,7 @@ function onContextMenu(e: MouseEvent, g: Group) {
             @click="select(g.id)"
             @contextmenu="onContextMenu($event, g)"
           >
-            <GroupIcon :icon="g.icon" :size="18" />
+            <span class="ico"><GroupIcon :icon="g.icon" :size="18" /></span>
             <span class="label">{{ g.name }}</span>
             <EyeOff v-if="g.private" class="meta" :size="13" aria-label="私密分组" />
             <span class="meta count">{{ g.bookmarks.length }}</span>
@@ -104,39 +105,44 @@ function onContextMenu(e: MouseEvent, g: Group) {
 
     <div class="foot">
       <button v-if="store.admin && store.editMode" type="button" class="item add" @click="ui.editGroup(null)">
-        <FolderPlus :size="18" />
+        <span class="ico"><FolderPlus :size="18" /></span>
         <span class="label">新建分组</span>
       </button>
       <button
         type="button"
-        class="item collapse-btn"
+        class="collapse-btn"
         :aria-label="collapsed ? '展开侧边栏' : '收起侧边栏'"
         :title="collapsed ? '展开侧边栏' : '收起侧边栏'"
         @click="store.toggleSidebar()"
       >
-        <ChevronRight v-if="collapsed" :size="18" />
-        <ChevronLeft v-else :size="18" />
-        <span class="label">收起</span>
+        <PanelLeftOpen v-if="collapsed" :size="18" />
+        <PanelLeftClose v-else :size="18" />
       </button>
     </div>
   </aside>
 </template>
 
 <style scoped>
+/* 参考 macOS Finder / 音乐的侧边栏：悬浮的 vibrancy 材质、紧凑的行、中性灰选中态、主题色图标 */
 .sidebar {
+  --spring: cubic-bezier(0.25, 1, 0.5, 1);
   position: relative;
   z-index: 20;
   display: flex;
   flex-direction: column;
   width: var(--sidebar-width);
   flex-shrink: 0;
-  height: 100%;
+  height: calc(100% - 20px);
+  margin: 10px 0 10px 10px;
+  border-radius: 18px;
   background: var(--sidebar-bg);
-  -webkit-backdrop-filter: blur(20px) saturate(1.4);
-  backdrop-filter: blur(20px) saturate(1.4);
-  border-right: 1px solid rgba(255, 255, 255, 0.12);
+  -webkit-backdrop-filter: blur(40px) saturate(1.8);
+  backdrop-filter: blur(40px) saturate(1.8);
+  border: 0.5px solid var(--sidebar-border);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
   color: var(--sidebar-fg);
-  transition: width 0.2s;
+  overflow: hidden;
+  transition: width 0.3s var(--spring);
 }
 .sidebar.collapsed {
   width: 64px;
@@ -145,13 +151,22 @@ function onContextMenu(e: MouseEvent, g: Group) {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 64px;
+  height: 60px;
   padding: 0 18px;
   font-weight: 600;
-  font-size: 16px;
+  font-size: 15px;
+  letter-spacing: -0.01em;
 }
 .brand img {
   flex-shrink: 0;
+  border-radius: 7px;
+}
+/* 与 Finder 一致的小节标题：小号、加粗、次要色 */
+.section {
+  margin: 6px 10px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--sidebar-tertiary);
 }
 .name,
 .label {
@@ -163,13 +178,14 @@ function onContextMenu(e: MouseEvent, g: Group) {
 .collapsed .label,
 .collapsed .meta,
 .collapsed .edit,
-.collapsed .hint {
+.collapsed .hint,
+.collapsed .section {
   display: none;
 }
 .groups {
   flex: 1;
   overflow-y: auto;
-  padding: 4px 10px;
+  padding: 0 10px;
 }
 .list {
   list-style: none;
@@ -178,58 +194,75 @@ function onContextMenu(e: MouseEvent, g: Group) {
 }
 .item-wrap {
   position: relative;
-  margin-bottom: 2px;
+  margin-bottom: 1px;
 }
 .item {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
-  height: 40px;
-  padding: 0 12px;
+  height: 34px;
+  padding: 0 10px 0 8px;
   border: none;
-  border-radius: 10px;
+  border-radius: 8px;
   background: transparent;
   color: inherit;
   cursor: pointer;
   text-align: left;
-  font-size: 14px;
+  font-size: 13.5px;
+  transition: background 0.15s;
 }
 .collapsed .item {
   justify-content: center;
   padding: 0;
 }
 .item:hover {
-  background: var(--hover-bg);
+  background: var(--sidebar-hover);
 }
 .item.active {
-  background: var(--primary);
-  color: var(--on-primary);
+  background: var(--sidebar-active-bg);
+}
+/* 线性图标用主题色着色（emoji 保持原色） */
+.ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  color: var(--primary);
 }
 .label {
   flex: 1;
 }
 .meta {
   flex-shrink: 0;
-  opacity: 0.65;
+  color: var(--sidebar-tertiary);
 }
+/* 数量与 Mail / 提醒事项一致：右对齐的浅灰数字 */
 .count {
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.collapsed .brand {
+  justify-content: center;
+  padding: 0;
 }
 .edit {
   position: absolute;
-  right: 36px;
-  top: 8px;
-  width: 24px;
-  height: 24px;
+  right: 30px;
+  top: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
   border: none;
   border-radius: 6px;
-  background: rgba(0, 0, 0, 0.15);
-  color: inherit;
+  background: var(--sidebar-active-bg);
+  color: var(--sidebar-muted);
   cursor: pointer;
+}
+.edit:hover {
+  color: var(--sidebar-fg);
 }
 .list :deep(.ghost) {
   opacity: 0.4;
@@ -240,13 +273,44 @@ function onContextMenu(e: MouseEvent, g: Group) {
   color: var(--sidebar-muted);
 }
 .loading .sk {
-  height: 36px;
-  margin-bottom: 8px;
-  border-radius: 10px;
+  height: 34px;
+  margin-bottom: 1px;
+  border-radius: 8px;
 }
 .foot {
-  padding: 10px;
-  border-top: 1px solid rgba(128, 128, 128, 0.15);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 10px 10px;
+}
+.foot .add {
+  flex: 1;
+  min-width: 0;
+}
+.collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  margin-left: auto;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--sidebar-muted);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.collapse-btn:hover {
+  background: var(--sidebar-hover);
+  color: var(--sidebar-fg);
+}
+.collapsed .foot {
+  flex-direction: column;
+}
+.collapsed .collapse-btn {
+  margin: 0;
 }
 .backdrop {
   display: none;
@@ -259,6 +323,9 @@ function onContextMenu(e: MouseEvent, g: Group) {
     left: 0;
     top: 0;
     bottom: 0;
+    height: auto;
+    margin: 0;
+    border-radius: 0 18px 18px 0;
     width: min(280px, 82vw);
     transform: translateX(-100%);
     transition: transform 0.2s;
@@ -272,12 +339,23 @@ function onContextMenu(e: MouseEvent, g: Group) {
   .collapsed .name,
   .collapsed .label,
   .collapsed .meta,
-  .collapsed .edit {
+  .collapsed .edit,
+  .collapsed .section {
     display: initial;
+  }
+  .collapsed .section {
+    display: block;
   }
   .collapsed .item {
     justify-content: flex-start;
-    padding: 0 12px;
+    padding: 0 10px 0 8px;
+  }
+  .collapsed .brand {
+    justify-content: flex-start;
+    padding: 0 18px;
+  }
+  .collapsed .foot {
+    flex-direction: row;
   }
   .collapse-btn {
     display: none;

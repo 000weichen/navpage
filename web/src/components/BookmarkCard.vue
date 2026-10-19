@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Copy, ExternalLink, FolderInput, Pencil, Trash2 } from 'lucide-vue-next'
+import { Copy, ExternalLink, FolderInput, Lock, Pencil, Trash2 } from 'lucide-vue-next'
 import type { Bookmark, Group } from '../types'
 import { useAppStore } from '../stores/app'
 import { errMsg, useUiStore, type MenuItem } from '../stores/ui'
@@ -90,7 +90,7 @@ function onContextMenu(e: MouseEvent) {
     @click="onClick"
     @contextmenu="onContextMenu"
   >
-    <span class="icon-wrap">
+    <span class="icon-wrap" :class="{ letter: bookmark.icon.type === 'letter' || !bookmark.icon.value }">
       <BookmarkIcon :icon="bookmark.icon" :title="bookmark.title" />
       <span v-if="status" class="dot" :class="status.online ? 'on' : 'off'" />
     </span>
@@ -98,12 +98,14 @@ function onContextMenu(e: MouseEvent) {
       <span class="title">{{ bookmark.title }}</span>
       <span v-if="showDesc" class="desc">{{ bookmark.description }}</span>
     </span>
-    <span v-if="bookmark.private && store.admin" class="badge" title="私密：访客不可见">私</span>
+    <span v-if="bookmark.private && store.admin" class="lock" title="私密：访客不可见"><Lock :size="12" /></span>
   </a>
 </template>
 
 <style scoped>
+/* 参考 Apple 的材质卡片：高饱和毛玻璃、发丝描边、低对比柔和阴影，悬停轻微放大、按下回弹 */
 .card {
+  --spring: cubic-bezier(0.25, 1, 0.5, 1);
   position: relative;
   display: flex;
   align-items: center;
@@ -111,27 +113,35 @@ function onContextMenu(e: MouseEvent) {
   min-width: 0;
   padding: 12px 14px;
   border-radius: var(--radius);
-  background: var(--card-bg);
-  -webkit-backdrop-filter: blur(var(--card-blur)) saturate(1.4);
-  backdrop-filter: blur(var(--card-blur)) saturate(1.4);
-  border: 1px solid var(--card-border);
+  background-color: var(--card-bg);
+  -webkit-backdrop-filter: blur(var(--card-blur)) saturate(1.8);
+  backdrop-filter: blur(var(--card-blur)) saturate(1.8);
+  border: 0.5px solid var(--card-border);
   box-shadow: var(--card-shadow);
   color: var(--fg);
   text-decoration: none;
   text-shadow: var(--card-text-shadow);
-  transition: transform 0.15s, background 0.15s;
+  transition:
+    transform 0.3s var(--spring),
+    box-shadow 0.3s var(--spring),
+    background-color 0.2s;
   cursor: pointer;
   user-select: none;
 }
 .card:hover {
-  background: var(--card-hover);
-  transform: translateY(-2px);
+  background-color: var(--card-hover);
+  box-shadow: var(--card-shadow-hover);
+  transform: scale(1.02);
+}
+.card:active {
+  transform: scale(0.97);
+  transition-duration: 0.12s;
 }
 .card.tile {
   flex-direction: column;
   justify-content: center;
   gap: 8px;
-  padding: 14px 8px 10px;
+  padding: 16px 8px 12px;
   text-align: center;
 }
 .card.editing {
@@ -145,24 +155,54 @@ function onContextMenu(e: MouseEvent) {
   border: 1px dashed rgba(var(--primary-rgb), 0.8);
   pointer-events: none;
 }
+/* App 图标式的圆角方块（约 22.5% 圆角）：favicon 放在白底上，像 Safari 个人收藏 */
 .icon-wrap {
   position: relative;
   display: inline-flex;
+  flex-shrink: 0;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  align-items: center;
+  justify-content: center;
+  border-radius: calc(var(--icon-size) * 0.225);
+  background: #fff;
+  box-shadow:
+    inset 0 0 0 0.5px rgba(0, 0, 0, 0.08),
+    0 1px 3px rgba(0, 0, 0, 0.1);
+}
+.icon-wrap :deep(.bicon) {
+  width: 66%;
+  height: 66%;
+  border-radius: 18%;
+}
+/* 字母头像自带底色，铺满整个方块，并加一层自上而下的柔光 */
+.icon-wrap.letter :deep(.bicon) {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.icon-wrap.letter::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0) 60%);
+  pointer-events: none;
 }
 .dot {
   position: absolute;
-  right: -3px;
-  bottom: -3px;
-  width: 11px;
-  height: 11px;
+  right: -2px;
+  bottom: -2px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.9);
+  border: 1.5px solid #fff;
 }
 .dot.on {
-  background: var(--success);
+  background: #34c759;
 }
 .dot.off {
-  background: var(--danger);
+  background: #ff3b30;
 }
 .text {
   display: flex;
@@ -174,32 +214,33 @@ function onContextMenu(e: MouseEvent) {
   width: 100%;
 }
 .title {
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .tile .title {
-  font-size: 13px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
 }
 .desc {
   margin-top: 2px;
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 1.3;
   color: var(--fg-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.badge {
+.lock {
   position: absolute;
-  top: 6px;
-  right: 8px;
-  font-size: 10px;
-  padding: 0 4px;
-  border-radius: 4px;
-  background: rgba(var(--primary-rgb), 0.85);
-  color: var(--on-primary);
-  text-shadow: none;
+  top: 8px;
+  right: 10px;
+  display: inline-flex;
+  color: var(--fg-muted);
 }
 </style>

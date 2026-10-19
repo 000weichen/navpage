@@ -8,6 +8,7 @@ export interface Preset {
 
 // 预设只改主题相关字段，不影响背景
 export const presets: Preset[] = [
+  { id: 'apple', name: '苹果', theme: { mode: 'auto', primary: '#007aff', cardStyle: 'glass', cardOpacity: 0.72, radius: 18, iconSize: 44, cardLayout: 'row', showDesc: true, textColor: '' } },
   { id: 'glass', name: '毛玻璃', theme: { mode: 'auto', primary: '#3b82f6', cardStyle: 'glass', cardOpacity: 0.55, radius: 14, iconSize: 44, cardLayout: 'row', showDesc: true, textColor: '' } },
   { id: 'night', name: '暗夜', theme: { mode: 'dark', primary: '#8b5cf6', cardStyle: 'glass', cardOpacity: 0.45, radius: 16, iconSize: 44, cardLayout: 'row', showDesc: true, textColor: '' } },
   { id: 'minimal', name: '极简', theme: { mode: 'light', primary: '#0f172a', cardStyle: 'solid', cardOpacity: 0.92, radius: 10, iconSize: 40, cardLayout: 'row', showDesc: true, textColor: '' } },
@@ -49,21 +50,32 @@ export function themeVars(t: Theme, dark: boolean): Record<string, string> {
   const opacity = Math.min(1, Math.max(0, t.cardOpacity))
   const transparent = t.cardStyle === 'transparent'
 
+  // 配色参考 Apple 系统色：label #1d1d1f / secondaryLabel 60% 透明度，细描边 + 柔和低对比阴影
   let cardBg = `rgba(${base}, ${opacity})`
-  let cardBorder = dark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(255, 255, 255, 0.55)'
-  let cardHover = `rgba(${base}, ${Math.min(1, opacity + 0.15)})`
-  let shadow = dark ? '0 6px 24px rgba(0, 0, 0, 0.28)' : '0 6px 24px rgba(15, 23, 42, 0.10)'
+  let cardBorder = dark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(0, 0, 0, 0.06)'
+  let cardHover = `rgba(${base}, ${Math.min(1, opacity + 0.12)})`
+  let shadow = dark
+    ? '0 1px 2px rgba(0, 0, 0, 0.25), 0 6px 20px rgba(0, 0, 0, 0.25)'
+    : '0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 20px rgba(0, 0, 0, 0.08)'
+  let shadowHover = dark
+    ? '0 2px 4px rgba(0, 0, 0, 0.25), 0 14px 36px rgba(0, 0, 0, 0.35)'
+    : '0 2px 4px rgba(0, 0, 0, 0.04), 0 14px 36px rgba(0, 0, 0, 0.14)'
   if (t.cardStyle === 'solid') {
-    cardBorder = dark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(15, 23, 42, 0.06)'
+    cardBorder = dark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.05)'
   }
   if (transparent) {
     cardBg = 'transparent'
     cardBorder = 'transparent'
     cardHover = 'rgba(255, 255, 255, 0.12)'
     shadow = 'none'
+    shadowHover = 'none'
   }
-  const fg = transparent ? bgText : dark ? '#f1f5f9' : '#1e293b'
-  const fgMuted = transparent ? 'color-mix(in srgb, ' + bgText + ' 75%, transparent)' : dark ? '#a1a1aa' : '#64748b'
+  const fg = transparent ? bgText : dark ? '#f5f5f7' : '#1d1d1f'
+  const fgMuted = transparent
+    ? 'color-mix(in srgb, ' + bgText + ' 75%, transparent)'
+    : dark
+      ? 'rgba(235, 235, 245, 0.6)'
+      : 'rgba(60, 60, 67, 0.6)'
 
   const iconSize = t.iconSize
   const minCol = t.cardLayout === 'tile' ? iconSize + 56 : iconSize + 180
@@ -79,12 +91,18 @@ export function themeVars(t: Theme, dark: boolean): Record<string, string> {
     '--card-bg': cardBg,
     '--card-hover': cardHover,
     '--card-border': cardBorder,
-    '--card-blur': t.cardStyle === 'glass' ? '16px' : '0px',
+    '--card-blur': t.cardStyle === 'glass' ? '24px' : '0px',
     '--card-shadow': shadow,
+    '--card-shadow-hover': shadowHover,
     '--card-text-shadow': transparent ? '0 1px 3px rgba(0, 0, 0, 0.55)' : 'none',
-    '--sidebar-bg': dark ? 'rgba(20, 20, 26, 0.55)' : 'rgba(255, 255, 255, 0.50)',
-    '--sidebar-fg': dark ? '#e4e4e7' : '#1e293b',
-    '--sidebar-muted': dark ? '#a1a1aa' : '#64748b',
+    // 侧边栏：类似 macOS Finder / 音乐的 vibrancy 材质，选中行为中性灰而非主题色
+    '--sidebar-bg': dark ? 'rgba(30, 30, 32, 0.72)' : 'rgba(246, 246, 248, 0.72)',
+    '--sidebar-border': dark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(0, 0, 0, 0.06)',
+    '--sidebar-hover': dark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.04)',
+    '--sidebar-active-bg': dark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)',
+    '--sidebar-fg': dark ? '#f5f5f7' : '#1d1d1f',
+    '--sidebar-muted': dark ? 'rgba(235, 235, 245, 0.6)' : 'rgba(60, 60, 67, 0.6)',
+    '--sidebar-tertiary': dark ? 'rgba(235, 235, 245, 0.3)' : 'rgba(60, 60, 67, 0.3)',
     '--panel-bg': dark ? 'rgba(28, 28, 34, 0.94)' : 'rgba(255, 255, 255, 0.96)',
     '--panel-fg': dark ? '#f4f4f5' : '#1e293b',
     '--panel-muted': dark ? '#a1a1aa' : '#64748b',

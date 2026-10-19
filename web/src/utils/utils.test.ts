@@ -76,7 +76,7 @@ describe('theme', () => {
     expect(v['--icon-size']).toBe('50px')
     expect(v['--grid-cols']).toContain('auto-fill')
     expect(v['--card-bg']).toBe(`rgba(255, 255, 255, ${t.cardOpacity})`)
-    expect(v['--card-blur']).toBe('16px')
+    expect(v['--card-blur']).toBe('24px')
 
     const cols = themeVars({ ...t, columns: 4 }, true)
     expect(cols['--grid-cols']).toBe('repeat(4, minmax(0, 1fr))')
