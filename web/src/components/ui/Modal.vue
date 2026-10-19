@@ -12,6 +12,21 @@ const titleId = useId()
 const panel = ref<HTMLElement | null>(null)
 let lastFocus: HTMLElement | null = null
 
+// 后打开的弹窗叠在上面（例如编辑分组里点删除弹出的确认框）。
+// 不能依赖 DOM 顺序：异步加载的编辑器会晚于确认框插入 body，同层级时会盖住它。
+const zIndex = ref(MODAL_BASE_Z)
+let stacked = false
+function push() {
+  if (stacked) return
+  stacked = true
+  zIndex.value = MODAL_BASE_Z + ++openCount
+}
+function pop() {
+  if (!stacked) return
+  stacked = false
+  openCount--
+}
+
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 function close() {
@@ -44,25 +59,44 @@ watch(
   () => props.open,
   async (open) => {
     if (open) {
+      push()
       lastFocus = document.activeElement as HTMLElement | null
       await nextTick()
       const auto = panel.value?.querySelector<HTMLElement>('[autofocus]')
       const first = auto ?? panel.value?.querySelector<HTMLElement>('input, select, textarea') ?? panel.value
       first?.focus()
     } else {
+      pop()
       lastFocus?.focus?.()
     }
   },
   { immediate: true },
 )
 
-onBeforeUnmount(() => lastFocus?.focus?.())
+onBeforeUnmount(() => {
+  pop()
+  lastFocus?.focus?.()
+})
+</script>
+
+<script lang="ts">
+// 所有弹窗共享的层级计数：从 100 起按打开顺序递增，同时打开的通常只有 2~3 个，
+// 仍低于命令面板（120）、右键菜单（200）和提示消息（300）
+const MODAL_BASE_Z = 100
+let openCount = 0
 </script>
 
 <template>
   <Teleport to="body">
     <Transition :name="drawer ? 'drawer' : 'modal'">
-      <div v-if="open" class="overlay" :class="{ 'is-drawer': drawer }" @mousedown.self="close" @keydown="onKeydown">
+      <div
+        v-if="open"
+        class="overlay"
+        :class="{ 'is-drawer': drawer }"
+        :style="{ zIndex }"
+        @mousedown.self="close"
+        @keydown="onKeydown"
+      >
         <div
           ref="panel"
           class="panel"
