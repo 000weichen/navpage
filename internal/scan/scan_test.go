@@ -61,6 +61,13 @@ func TestParsePorts(t *testing.T) {
 	}
 }
 
+func TestSuggestCIDRsNotNil(t *testing.T) {
+	// 容器内没有局域网网卡时也要返回空数组，接口不能输出 null
+	if SuggestCIDRs() == nil {
+		t.Fatal("SuggestCIDRs 不应返回 nil")
+	}
+}
+
 func TestStartProbeLimit(t *testing.T) {
 	s := New(nil)
 	// /24 有 254 个地址，1000 个端口超出上限；校验在启动任务前完成，不会真正发起扫描

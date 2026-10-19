@@ -151,13 +151,14 @@ func parsePort(s string) (int, error) {
 var dockerNet = netip.MustParsePrefix("172.16.0.0/12")
 
 // SuggestCIDRs 根据本机网卡推测局域网网段。容器使用 bridge 网络时通常只能看到 Docker 内部网段，此时返回空。
+// 始终返回非 nil 切片：nil 会被编码为 JSON null，前端读取 length 时报错。
 func SuggestCIDRs() []string {
+	out := []string{}
 	ifaces, err := net.Interfaces()
 	if err != nil {
-		return nil
+		return out
 	}
 	seen := map[string]bool{}
-	var out []string
 	for _, ifc := range ifaces {
 		if ifc.Flags&net.FlagUp == 0 || ifc.Flags&net.FlagLoopback != 0 {
 			continue
