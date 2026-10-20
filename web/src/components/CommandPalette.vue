@@ -4,8 +4,10 @@ import { CornerDownLeft, Folder } from 'lucide-vue-next'
 import { useAppStore } from '../stores/app'
 import { useUiStore } from '../stores/ui'
 import type { Bookmark, Group } from '../types'
-import { fuzzyScore, searchBookmarks } from '../utils/fuzzy'
+import { groupScore, searchBookmarks } from '../utils/fuzzy'
 import { hostOf } from '../utils/network'
+import { loadPinyin, pinyinReady } from '../utils/pinyin'
+import { recordVisit, scoreOf, usage } from '../utils/usage'
 import BookmarkIcon from './BookmarkIcon.vue'
 import GroupIcon from './GroupIcon.vue'
 
@@ -22,10 +24,18 @@ type Item = { kind: 'group'; group: Group } | { kind: 'bookmark'; bookmark: Book
 const items = computed<Item[]>(() => {
   const q = query.value.trim()
   if (!q) {
-    return store.groups.flatMap((g) => g.bookmarks.map((b) => ({ kind: 'bookmark' as const, bookmark: b, group: g }))).slice(0, 40)
+    // 没有输入时按本设备的使用频率排序，常用的排在最前面
+    const now = Date.now()
+    const all = store.groups.flatMap((g) => g.bookmarks.map((b) => ({ kind: 'bookmark' as const, bookmark: b, group: g })))
+    return all
+      .map((x, i) => ({ x, i, s: scoreOf(usage.value[x.bookmark.id], now) }))
+      .sort((a, b) => b.s - a.s || a.i - b.i)
+      .slice(0, 40)
+      .map((y) => y.x)
   }
+  void pinyinReady.value
   const groups = store.groups
-    .map((g) => ({ g, s: fuzzyScore(q, g.name) }))
+    .map((g) => ({ g, s: groupScore(q, g.name) }))
     .filter((x) => x.s > 0)
     .sort((a, b) => b.s - a.s)
     .slice(0, 3)
@@ -39,6 +49,7 @@ watch(
   () => ui.paletteOpen,
   async (open) => {
     if (!open) return
+    void loadPinyin()
     query.value = ''
     active.value = 0
     await nextTick()
@@ -58,6 +69,7 @@ function run(item: Item | undefined, newTab = false) {
     return
   }
   const url = store.hrefOf(item.bookmark)
+  recordVisit(item.bookmark.id)
   if (newTab || item.bookmark.newTab) window.open(url, '_blank', 'noopener,noreferrer')
   else location.href = url
 }

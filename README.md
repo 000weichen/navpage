@@ -12,9 +12,13 @@
 - 搜索：多搜索引擎切换、自定义引擎、本地书签实时匹配；`/` 聚焦搜索，`Ctrl+K` 快速跳转
 - 小组件：时钟、日期、一言、天气（Open-Meteo 免费 / 和风天气，Key 只保存在服务端）
 - 内外网：按访问地址自动选择内网或外网地址，也可按设备手动切换
-- 在线状态：后台每 5 分钟检测，书签显示绿点 / 红点（仅管理员可见）
-- 导入导出：JSON 备份恢复（合并或覆盖），导入 Chrome / Edge / Firefox 书签 HTML
-- 服务发现：扫描局域网网段识别常见服务（Jellyfin、群晖、OpenWrt、Home Assistant 等 60+ 指纹），可选读取 Docker 容器端口，勾选后批量添加
+- 在线状态：后台每 5 分钟检测，离线的书签变灰并在分组标题显示“N 个离线”（仅管理员可见）；可配置 Webhook 离线通知（Bark、Telegram、ntfy 等）
+- 最近常用：根据每台设备自己的点击记录（按时间衰减），在书签上方列出最常打开的；`Ctrl+K` 不输入时也按使用频率排序
+- 搜索：支持拼音全拼和首字母（`blbl` 找到“哔哩哔哩”），拼音库按需加载
+- 编辑模式：拖拽排序，勾选书签后批量移动、设为私密、开关在线检测、删除；删除可在 6 秒内撤销
+- 书签体检：找出标题是 HTTP 状态 / 报错页 / 容器 ID / 纯地址的书签、重复书签和离线书签，就地修复
+- 导入导出：JSON 备份恢复（合并或覆盖），导入 Chrome / Edge / Firefox 书签 HTML；每天自动快照，导入前自动快照
+- 服务发现：扫描局域网网段识别常见服务（Jellyfin、群晖、OpenWrt、Home Assistant 等 60+ 指纹），自动过滤无意义标题、标出重复，可按服务类型自动分组；可选读取 Docker 容器端口
 
 ## 快速开始
 
@@ -47,8 +51,8 @@ NAVPAGE_PORT=3080
 | `PORT` | `3000` | 监听端口 |
 | `DATA_DIR` | `/data` | 数据目录 |
 | `TZ` | `Asia/Shanghai` | 时区（影响必应壁纸换图时间） |
-| `COOKIE_SECURE` | `false` | 通过 HTTPS 访问时设为 `true` |
-| `TRUST_PROXY` | `false` | 位于反向代理后时设为 `true`，登录限流使用 `X-Forwarded-For` 中的真实 IP。直接暴露端口时不要开启，否则 IP 可被伪造 |
+| `COOKIE_SECURE` | `false` | 设为 `true` 时会话 Cookie 始终带 Secure（只能通过 HTTPS 登录）。保持 `false` 并开启 `TRUST_PROXY` 时，经 HTTPS 代理（`X-Forwarded-Proto: https`）的请求会自动带 Secure，局域网 HTTP 访问仍可登录 |
+| `TRUST_PROXY` | `false` | 位于反向代理后时设为 `true`，登录限流使用 `X-Forwarded-For` 中的真实 IP，并根据 `X-Forwarded-Proto` 判断是否 HTTPS。直接暴露端口时不要开启，否则请求头可被伪造 |
 | `ENABLE_DOCKER_DISCOVERY` | `false` | 开启 Docker 容器发现 |
 | `DOCKER_HOST` | `unix:///var/run/docker.sock` | Docker API 地址，支持 `tcp://docker-socket-proxy:2375` |
 | `HTTP_PROXY` / `HTTPS_PROXY` / `NO_PROXY` | | 抓取图标、壁纸、天气时使用的代理（标准 Go 代理变量） |
@@ -59,7 +63,8 @@ NAVPAGE_PORT=3080
 data/
 ├── data.json        分组、书签、设置（每次写入先写临时文件再原子替换）
 ├── data.json.bak    上一个版本，主文件损坏时自动从这里恢复
-├── secrets.json     会话密钥、和风天气 Key（权限 600，任何接口都不返回）
+├── backups/         自动快照：daily-YYYYMMDD.json（保留 7 天）、pre-import-*.json（每次导入前，保留 5 份）
+├── secrets.json     会话密钥、和风天气 Key、离线通知地址（权限 600，任何接口都不返回）
 ├── uploads/         上传的图标和背景
 ├── icons/           自动获取的图标缓存
 └── cache/bing/      必应壁纸缓存
@@ -67,6 +72,16 @@ data/
 
 - 完整备份：停止容器后复制整个 `data` 目录
 - 日常备份：设置 → 数据 → 导出 JSON（不含上传文件和 Key）。在新实例导入后，自动图标会重新获取
+- 误操作恢复：设置 → 数据 → 选择备份文件，选 `backups/` 里对应日期的快照，用“覆盖”方式导入
+
+## 离线通知
+
+设置 → 网络 → 离线通知，填写 Webhook 地址。开启了在线检测的书签连续两次检测失败（约 10 分钟）时通知，恢复后再通知一次。
+
+- 地址中带 `{title}` / `{text}` 占位符时发 GET 请求，例如 Bark：`https://api.day.app/<Key>/{title}/{text}`，Telegram：`https://api.telegram.org/bot<Token>/sendMessage?chat_id=<ID>&text={text}`
+- ntfy（地址包含 `ntfy`）：POST 纯文本
+- 其他地址：POST JSON `{"title","text","content"}`
+- 使用坐标定位天气时，地名通过 OpenStreetMap Nominatim 反查（坐标同时也会发给 Open-Meteo）；查询失败只影响显示的地名
 
 ## 反向代理示例
 

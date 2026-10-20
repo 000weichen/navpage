@@ -1,5 +1,5 @@
 import type {
-  AppData, Bookmark, BookmarkInput, Bootstrap, DockerContainer, Group, GroupInput, ImportFolder, ImportResult, Meta, ScanInfo,
+  AppData, Bookmark, BookmarkInput, BookmarkPatch, Bootstrap, DockerContainer, Group, GroupInput, ImportFolder, ImportResult, Meta, ScanInfo,
   ScanSnapshot, SecretsView, Settings, StatusResult, WeatherData,
 } from './types'
 
@@ -50,7 +50,9 @@ export const api = {
 
   updateSettings: (s: Partial<Settings>) => request<Settings>('PUT', '/api/settings', s),
   getSecrets: () => request<SecretsView>('GET', '/api/secrets'),
-  putSecrets: (s: { qweatherKey?: string; qweatherHost?: string }) => request<SecretsView>('PUT', '/api/secrets', s),
+  putSecrets: (s: { qweatherKey?: string; qweatherHost?: string; notifyUrl?: string }) =>
+    request<SecretsView>('PUT', '/api/secrets', s),
+  testNotify: () => request<{ ok: boolean }>('POST', '/api/notify/test', {}),
 
   createGroup: (g: GroupInput) => request<Group>('POST', '/api/groups', g),
   updateGroup: (id: string, g: GroupInput) => request<Group>('PUT', `/api/groups/${enc(id)}`, g),
@@ -62,8 +64,25 @@ export const api = {
   batchBookmarks: (groupId: string, list: Partial<BookmarkInput>[]) =>
     request<{ bookmarks: Bookmark[] }>('POST', `/api/groups/${enc(groupId)}/bookmarks/batch`, { bookmarks: list }),
   updateBookmark: (id: string, b: BookmarkInput) => request<Bookmark>('PUT', `/api/bookmarks/${enc(id)}`, b),
-  deleteBookmark: (id: string) => request<void>('DELETE', `/api/bookmarks/${enc(id)}`),
   deleteBookmarks: (ids: string[]) => request<{ deleted: number }>('POST', '/api/bookmarks/delete', { ids }),
+  patchBookmarks: (ids: string[], patch: BookmarkPatch) =>
+    request<{ updated: number }>('POST', '/api/bookmarks/patch', { ids, ...patch }),
+  moveBookmarks: (ids: string[], groupId: string) =>
+    request<{ moved: number }>('POST', '/api/bookmarks/move', { ids, groupId }),
+  /** 页面关闭时提交尚未执行的删除（keepalive 请求在页面卸载后仍会发出）。 */
+  deleteBookmarksOnUnload: (ids: string[]) => {
+    try {
+      void fetch('/api/bookmarks/delete', {
+        method: 'POST',
+        keepalive: true,
+        credentials: 'same-origin',
+        headers: { 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids }),
+      })
+    } catch {
+      /* 忽略 */
+    }
+  },
   reorderBookmarks: (groupId: string, ids: string[]) =>
     request<void>('PUT', `/api/groups/${enc(groupId)}/bookmarks/order`, { ids }),
   moveBookmark: (id: string, groupId: string, index = -1) =>

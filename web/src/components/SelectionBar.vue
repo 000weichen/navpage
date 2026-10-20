@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { CheckCheck, LoaderCircle, Trash2, X } from 'lucide-vue-next'
+import { Activity, CheckCheck, Eye, EyeOff, FolderInput, LoaderCircle, MoreHorizontal, Trash2 } from 'lucide-vue-next'
+import type { BookmarkPatch } from '../types'
 import { useAppStore } from '../stores/app'
-import { errMsg, useUiStore } from '../stores/ui'
+import { errMsg, useUiStore, type MenuItem } from '../stores/ui'
 
+// 编辑模式的底部工具栏：勾选书签后批量移动、设置私密 / 在线检测、删除
 const store = useAppStore()
 const ui = useUiStore()
 const busy = ref(false)
@@ -18,28 +20,59 @@ function toggleAll() {
   else allIds.value.forEach((id) => store.selected.add(id))
 }
 
-async function remove() {
-  const n = ids.value.length
-  if (!n) return
-  if (!(await ui.confirm(`确定删除选中的 ${n} 个书签吗？此操作无法撤销。`, { danger: true, confirmText: '删除' }))) return
+async function run(fn: () => Promise<string>) {
   busy.value = true
   try {
-    const deleted = await store.deleteBookmarks(ids.value)
-    ui.toast(`已删除 ${deleted} 个书签`, 'success')
+    ui.toast(await fn(), 'success')
   } catch (e) {
-    ui.toast('删除失败：' + errMsg(e), 'error')
-    await store.load(true)
+    ui.toast('操作失败：' + errMsg(e), 'error')
   } finally {
     busy.value = false
   }
 }
 
-// Esc 退出选择模式（弹窗、菜单打开或正在输入时不处理）
+function openMove(e: MouseEvent) {
+  const list = [...ids.value]
+  const items: MenuItem[] = [{ label: '移动到', icon: FolderInput, header: true }]
+  store.groups.forEach((g) =>
+    items.push({
+      label: g.name,
+      action: () =>
+        void run(async () => {
+          const n = await store.moveBookmarks(list, g.id)
+          store.selected.clear()
+          return n ? `已将 ${n} 个书签移动到「${g.name}」` : `所选书签已在「${g.name}」中`
+        }),
+    }),
+  )
+  ui.openMenuAt(e.currentTarget as Element, items)
+}
+
+function patch(p: BookmarkPatch, label: string) {
+  const list = [...ids.value]
+  void run(async () => `已将 ${await store.patchBookmarks(list, p)} 个书签${label}`)
+}
+
+function openMore(e: MouseEvent) {
+  ui.openMenuAt(e.currentTarget as Element, [
+    { label: '设为私密（访客不可见）', icon: EyeOff, action: () => patch({ private: true }, '设为私密') },
+    { label: '设为公开', icon: Eye, action: () => patch({ private: false }, '设为公开') },
+    { divider: true, label: '' },
+    { label: '开启在线检测', icon: Activity, action: () => patch({ statusCheck: true }, '开启在线检测') },
+    { label: '关闭在线检测', icon: Activity, action: () => patch({ statusCheck: false }, '关闭在线检测') },
+  ])
+}
+
+function remove() {
+  if (ids.value.length) store.removeBookmarks([...ids.value])
+}
+
+// Esc 退出编辑模式（弹窗、菜单打开或正在输入时不处理）
 function onKeydown(e: KeyboardEvent) {
   if (e.key !== 'Escape' || ui.anyModalOpen || ui.menu.open) return
   const t = e.target as HTMLElement | null
   if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return
-  store.setSelectMode(false)
+  store.editMode = false
 }
 onMounted(() => window.addEventListener('keydown', onKeydown))
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
@@ -47,18 +80,24 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 <template>
   <div class="selection-bar" role="toolbar" aria-label="批量操作">
-    <span class="count" aria-live="polite">已选 <b>{{ ids.length }}</b> 个</span>
-    <button type="button" class="btn btn-sm" @click="toggleAll">
-      <CheckCheck :size="15" /> {{ allSelected ? '全不选' : '全选' }}
+    <span class="count" aria-live="polite">
+      <template v-if="ids.length">已选 <b>{{ ids.length }}</b> 个</template>
+      <template v-else><span class="hint">勾选书签左上角进行批量操作</span><span class="hint-short">编辑中</span></template>
+    </span>
+    <button type="button" class="btn btn-sm" :title="allSelected ? '全不选' : '全选'" @click="toggleAll">
+      <CheckCheck :size="15" /> <span class="lbl">{{ allSelected ? '全不选' : '全选' }}</span>
     </button>
-    <button type="button" class="btn btn-sm danger" :disabled="!ids.length || busy" @click="remove">
+    <button type="button" class="btn btn-sm" :disabled="!ids.length || busy" title="移动到分组" @click="openMove">
+      <FolderInput :size="15" /> <span class="lbl">移动</span>
+    </button>
+    <button type="button" class="btn btn-sm btn-icon" :disabled="!ids.length || busy" aria-label="更多批量操作" title="私密、在线检测" @click="openMore">
       <LoaderCircle v-if="busy" class="spin" :size="15" />
-      <Trash2 v-else :size="15" />
-      删除
+      <MoreHorizontal v-else :size="16" />
     </button>
-    <button type="button" class="btn btn-sm btn-ghost" aria-label="退出选择模式" title="退出选择（Esc）" @click="store.setSelectMode(false)">
-      <X :size="16" />
+    <button type="button" class="btn btn-sm danger" :disabled="!ids.length" title="删除（可撤销）" @click="remove">
+      <Trash2 :size="15" /> <span class="lbl">删除</span>
     </button>
+    <button type="button" class="btn btn-sm btn-primary" title="退出编辑（Esc）" @click="store.editMode = false">完成</button>
   </div>
 </template>
 
@@ -71,6 +110,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   display: flex;
   align-items: center;
   gap: 8px;
+  max-width: calc(100vw - 24px);
   padding: 8px 8px 8px 16px;
   border-radius: 14px;
   background: var(--panel-bg);
@@ -90,13 +130,28 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 .count b {
   font-variant-numeric: tabular-nums;
 }
+.hint {
+  color: var(--panel-muted);
+}
+.hint-short {
+  display: none;
+  color: var(--panel-muted);
+}
 .danger:not(:disabled) {
   color: var(--danger);
 }
-@media (max-width: 400px) {
+/* 手机上只保留图标，6 个按钮放得下 */
+@media (max-width: 560px) {
   .selection-bar {
     gap: 6px;
     padding-left: 12px;
+  }
+  .lbl,
+  .hint {
+    display: none;
+  }
+  .hint-short {
+    display: inline;
   }
 }
 @keyframes rise {

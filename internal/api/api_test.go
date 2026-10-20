@@ -16,6 +16,7 @@ import (
 	"testing/fstest"
 
 	"navpage/internal/config"
+	"navpage/internal/status"
 	"navpage/internal/store"
 )
 
@@ -287,6 +288,49 @@ func TestSettingsAndSecrets(t *testing.T) {
 	}
 }
 
+func TestNotifySecretAndTest(t *testing.T) {
+	var got []string
+	hook := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.URL.Path)
+	}))
+	defer hook.Close()
+
+	c := newTestServer(t)
+	c.login()
+	if rec := c.do("POST", "/api/notify/test", map[string]any{}); rec.Code != 400 {
+		t.Fatalf("未设置地址时测试应 400: %d", rec.Code)
+	}
+	if rec := c.do("PUT", "/api/secrets", map[string]string{"notifyUrl": "ftp://x"}); rec.Code != 400 {
+		t.Fatalf("非 http 地址应 400: %d", rec.Code)
+	}
+	url := hook.URL + "/tok-123/{title}/{text}"
+	rec := c.do("PUT", "/api/secrets", map[string]string{"notifyUrl": url})
+	if rec.Code != 200 || strings.Contains(rec.Body.String(), "tok-123") {
+		t.Fatalf("通知地址（含令牌）不应回显: %s", rec.Body)
+	}
+	if v := decode[map[string]any](t, c.do("GET", "/api/secrets", nil)); v["notifySet"] != true || v["notifyHost"] == "" {
+		t.Fatalf("secrets: %v", v)
+	}
+	if rec := c.do("POST", "/api/notify/test", map[string]any{}); rec.Code != 200 || len(got) != 1 || !strings.HasPrefix(got[0], "/tok-123/") {
+		t.Fatalf("测试通知: %d %v", rec.Code, got)
+	}
+	// 状态变化时发送通知
+	c.srv.onStatusChange([]status.Change{{Title: "OpenWrt", Error: "连接超时"}, {Title: "飞牛", Online: true}})
+	if len(got) != 2 {
+		t.Fatalf("状态变化应发送通知: %v", got)
+	}
+	m := statusMessage([]status.Change{{Title: "OpenWrt", Error: "连接超时"}, {Title: "飞牛", Online: true}})
+	if m.Title != "NavPage：1 个服务离线，1 个恢复" || !strings.Contains(m.Text, "OpenWrt 离线（连接超时）") {
+		t.Fatalf("通知内容: %+v", m)
+	}
+	// 清空地址后不再发送
+	c.do("PUT", "/api/secrets", map[string]string{"notifyUrl": ""})
+	c.srv.onStatusChange([]status.Change{{Title: "x"}})
+	if len(got) != 2 {
+		t.Fatal("清空地址后不应发送")
+	}
+}
+
 func TestUploadAndServe(t *testing.T) {
 	c := newTestServer(t)
 	c.login()
@@ -425,10 +469,35 @@ func TestSelectiveImportAndBatchDelete(t *testing.T) {
 		t.Fatalf("空列表应 400: %d", rec.Code)
 	}
 
+	// 批量设置与批量移动
+	d = c.srv.store.Get()
+	src, dst := d.Groups[0], d.Groups[1]
+	pids := []string{src.Bookmarks[0].ID, src.Bookmarks[1].ID}
+	if r := decode[map[string]int](t, c.do("POST", "/api/bookmarks/patch", map[string]any{"ids": pids, "private": true})); r["updated"] != 2 {
+		t.Fatalf("批量设置: %v", r)
+	}
+	if b := c.srv.store.Get().Groups[0].Bookmarks; !b[0].Private || !b[1].Private {
+		t.Fatal("批量设置未生效")
+	}
+	if rec := c.do("POST", "/api/bookmarks/patch", map[string]any{"ids": pids}); rec.Code != 400 {
+		t.Fatalf("没有修改字段应 400: %d", rec.Code)
+	}
+	if r := decode[map[string]int](t, c.do("POST", "/api/bookmarks/move", map[string]any{"ids": pids, "groupId": dst.ID})); r["moved"] != 2 {
+		t.Fatalf("批量移动: %v", r)
+	}
+	if got := c.srv.store.Get().Groups[1].Bookmarks; len(got) != len(dst.Bookmarks)+2 || got[len(got)-2].ID != pids[0] {
+		t.Fatalf("批量移动结果错误: %+v", got)
+	}
+	if rec := c.do("POST", "/api/bookmarks/move", map[string]any{"ids": pids, "groupId": "nope"}); rec.Code != 404 {
+		t.Fatalf("目标分组不存在应 404: %d", rec.Code)
+	}
+
 	// 访客不能调用
 	guest := newTestServer(t)
-	if rec := guest.do("POST", "/api/bookmarks/delete", map[string]any{"ids": []string{"a"}}); rec.Code != 401 {
-		t.Fatalf("访客批量删除应 401: %d", rec.Code)
+	for _, p := range []string{"/api/bookmarks/delete", "/api/bookmarks/patch", "/api/bookmarks/move"} {
+		if rec := guest.do("POST", p, map[string]any{"ids": []string{"a"}}); rec.Code != 401 {
+			t.Fatalf("访客调用 %s 应 401: %d", p, rec.Code)
+		}
 	}
 	if rec := guest.do("POST", "/api/import/preview", map[string]string{"content": html}); rec.Code != 401 {
 		t.Fatalf("访客预览应 401: %d", rec.Code)

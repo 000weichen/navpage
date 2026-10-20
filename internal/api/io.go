@@ -61,6 +61,7 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	s.snapshotBeforeImport()
 	var ng, nb int
 	_, err := s.store.Update(func(d *store.Data) error {
 		if in.Mode == "replace" {
@@ -168,6 +169,7 @@ func (s *Server) handleImportBookmarks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	s.snapshotBeforeImport()
 	var ng, nb int
 	_, err := s.store.Update(func(d *store.Data) error {
 		if in.GroupID == "" {

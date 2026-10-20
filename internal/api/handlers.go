@@ -1,13 +1,16 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
 
+	"navpage/internal/notify"
 	"navpage/internal/store"
 )
 
@@ -67,12 +70,12 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.auth.Limiter.Reset(ip)
-	s.auth.SetSession(w)
+	s.auth.SetSession(w, r)
 	writeJSON(w, http.StatusOK, map[string]bool{"admin": true})
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
-	s.auth.ClearSession(w)
+	s.auth.ClearSession(w, r)
 	writeJSON(w, http.StatusOK, map[string]bool{"admin": false})
 }
 
@@ -92,7 +95,7 @@ func (s *Server) handleRevokeAll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.auth.Rotate(gen)
-	s.auth.SetSession(w)
+	s.auth.SetSession(w, r)
 	writeJSON(w, http.StatusOK, map[string]bool{"admin": true})
 }
 
@@ -120,9 +123,34 @@ func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 
 var hostRe = regexp.MustCompile(`^[A-Za-z0-9.-]+(:\d{1,5})?$`)
 
+// secretsView 只告诉前端“是否已设置”，通知地址也只返回主机名（地址里通常带令牌）。
 func (s *Server) secretsView() map[string]any {
 	sec := s.store.Secrets()
-	return map[string]any{"qweatherKeySet": sec.QWeatherKey != "", "qweatherHost": sec.QWeatherHost}
+	notifyHost := ""
+	if u, err := url.Parse(sec.NotifyURL); err == nil {
+		notifyHost = u.Host
+	}
+	return map[string]any{
+		"qweatherKeySet": sec.QWeatherKey != "", "qweatherHost": sec.QWeatherHost,
+		"notifySet": sec.NotifyURL != "", "notifyHost": notifyHost,
+	}
+}
+
+// handleNotifyTest 发送一条测试通知，结果直接返回给前端。
+func (s *Server) handleNotifyTest(w http.ResponseWriter, r *http.Request) {
+	hook := s.store.Secrets().NotifyURL
+	if hook == "" {
+		writeError(w, http.StatusBadRequest, "还没有设置通知地址")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+	msg := notify.Message{Title: "NavPage 测试通知", Text: "收到这条消息说明离线通知配置正确。"}
+	if err := notify.Send(ctx, hook, msg); err != nil {
+		writeError(w, http.StatusBadGateway, "发送失败："+err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 func (s *Server) handleGetSecrets(w http.ResponseWriter, r *http.Request) {
@@ -133,10 +161,19 @@ func (s *Server) handlePutSecrets(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		QWeatherKey  *string `json:"qweatherKey"`
 		QWeatherHost *string `json:"qweatherHost"`
+		NotifyURL    *string `json:"notifyUrl"`
 	}
 	if err := decodeJSON(w, r, &in, 4<<10); err != nil {
 		fail(w, err)
 		return
+	}
+	var hook string
+	if in.NotifyURL != nil {
+		var err error
+		if hook, err = notify.Validate(*in.NotifyURL); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
 	}
 	var host string
 	if in.QWeatherHost != nil {
@@ -158,6 +195,9 @@ func (s *Server) handlePutSecrets(w http.ResponseWriter, r *http.Request) {
 		}
 		if in.QWeatherHost != nil {
 			sec.QWeatherHost = host
+		}
+		if in.NotifyURL != nil {
+			sec.NotifyURL = hook
 		}
 	})
 	if err != nil {
@@ -374,6 +414,65 @@ func (s *Server) handleDeleteBookmarks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]int{"deleted": n})
+}
+
+// handlePatchBookmarks 批量设置私密、在线检测、新标签页。
+func (s *Server) handlePatchBookmarks(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		IDs []string `json:"ids"`
+		store.BookmarkPatch
+	}
+	if err := decodeJSON(w, r, &in, 512<<10); err != nil {
+		fail(w, err)
+		return
+	}
+	if len(in.IDs) == 0 || len(in.IDs) > 5000 {
+		writeError(w, http.StatusBadRequest, "一次可修改 1~5000 个书签")
+		return
+	}
+	if in.Private == nil && in.StatusCheck == nil && in.NewTab == nil {
+		writeError(w, http.StatusBadRequest, "没有要修改的字段")
+		return
+	}
+	var n int
+	_, err := s.store.Update(func(d *store.Data) error {
+		n = d.PatchBookmarks(in.IDs, in.BookmarkPatch)
+		return nil
+	})
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if in.StatusCheck != nil && *in.StatusCheck {
+		s.status.Trigger()
+	}
+	writeJSON(w, http.StatusOK, map[string]int{"updated": n})
+}
+
+// handleMoveBookmarks 批量移动书签到某个分组末尾。
+func (s *Server) handleMoveBookmarks(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		IDs     []string `json:"ids"`
+		GroupID string   `json:"groupId"`
+	}
+	if err := decodeJSON(w, r, &in, 512<<10); err != nil {
+		fail(w, err)
+		return
+	}
+	if len(in.IDs) == 0 || len(in.IDs) > 5000 {
+		writeError(w, http.StatusBadRequest, "一次可移动 1~5000 个书签")
+		return
+	}
+	var n int
+	_, err := s.store.Update(func(d *store.Data) (err error) {
+		n, err = d.MoveBookmarks(in.IDs, in.GroupID)
+		return
+	})
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]int{"moved": n})
 }
 
 func (s *Server) handleReorderBookmarks(w http.ResponseWriter, r *http.Request) {

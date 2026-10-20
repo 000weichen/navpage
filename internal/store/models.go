@@ -121,6 +121,10 @@ type Widgets struct {
 	Date        bool            `json:"date"`
 	Hitokoto    bool            `json:"hitokoto"`
 	Weather     WeatherSettings `json:"weather"`
+	// Frequent 在书签上方显示“最近常用”（按每台设备自己的访问记录）
+	Frequent bool `json:"frequent"`
+	// Compact 紧凑模式：缩小时钟，减少书签上方占用的空间
+	Compact bool `json:"compact"`
 }
 
 // Layout 布局设置。

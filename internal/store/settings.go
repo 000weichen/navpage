@@ -35,7 +35,7 @@ func DefaultSettings() Settings {
 		},
 		Search: Search{Enabled: true, Engine: "bing", Engines: DefaultEngines(), NewTab: true},
 		Widgets: Widgets{
-			Clock: true, Date: true, Hitokoto: true,
+			Clock: true, Date: true, Hitokoto: true, Frequent: true,
 			Weather: WeatherSettings{Enabled: false, Provider: "openmeteo", City: "北京"},
 		},
 		Layout:  Layout{SidebarCollapsed: false, MaxWidth: 1200},

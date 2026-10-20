@@ -34,6 +34,36 @@ func TestOpenMeteo(t *testing.T) {
 	}
 }
 
+func TestOpenMeteoCoordsReverseName(t *testing.T) {
+	fail := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/reverse":
+			if r.Header.Get("User-Agent") == "" || r.URL.Query().Get("lat") != "1.2890" {
+				t.Errorf("反查参数错误: %s %q", r.URL.RawQuery, r.Header.Get("User-Agent"))
+			}
+			if fail {
+				w.WriteHeader(http.StatusTooManyRequests)
+				return
+			}
+			w.Write([]byte(`{"name":"中区","address":{"city":"新加坡","country":"新加坡"}}`))
+		case "/v1/forecast":
+			w.Write([]byte(`{"current":{"temperature_2m":30,"weather_code":0,"is_day":1},"daily":{}}`))
+		}
+	}))
+	defer srv.Close()
+	o := &OpenMeteo{Client: srv.Client(), GeoBase: srv.URL, APIBase: srv.URL, ReverseBase: srv.URL}
+	q := Query{Lat: 1.289, Lon: 103.85, HasCoords: true}
+	if w, err := o.Current(context.Background(), q, Credentials{}); err != nil || w.Location != "新加坡" {
+		t.Fatalf("应显示反查到的城市: %+v %v", w, err)
+	}
+	// 反查失败不影响天气，地名回退为“当前位置”
+	fail = true
+	if w, err := o.Current(context.Background(), q, Credentials{}); err != nil || w.Location != "当前位置" {
+		t.Fatalf("反查失败时应回退: %+v %v", w, err)
+	}
+}
+
 func TestQWeatherKeyNotLeaked(t *testing.T) {
 	const key = "super-secret-key-123"
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

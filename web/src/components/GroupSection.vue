@@ -18,7 +18,7 @@ useSortable(
   gridEl,
   () => ({
     group: { name: 'bookmarks', pull: true, put: true },
-    draggable: '.card',
+    draggable: '.card-wrap',
     disabled: !store.editMode,
     ghostClass: 'ghost',
   }),
@@ -55,12 +55,17 @@ function onBackgroundMenu(e: MouseEvent) {
   ui.openMenu(e, [
     { label: '添加书签', icon: Plus, action: () => ui.editBookmark(null, props.group.id) },
     { label: '导入浏览器书签', icon: FileUp, action: () => ui.openImport(props.group.id) },
-    { label: '批量选择', icon: ListChecks, action: () => store.setSelectMode(true) },
+    { label: '批量选择', icon: ListChecks, action: () => (store.editMode = true) },
     { divider: true, label: '' },
     { label: '编辑分组', icon: Pencil, action: () => ui.editGroup(props.group) },
     { label: '新建分组', icon: FolderPlus, action: () => ui.editGroup(null) },
   ])
 }
+
+// 本组离线的书签（只有管理员能看到在线状态）
+const offline = computed(() =>
+  store.admin ? props.group.bookmarks.filter((b) => b.statusCheck && store.status[b.id]?.online === false) : [],
+)
 
 const groupAllSelected = computed(
   () => props.group.bookmarks.length > 0 && props.group.bookmarks.every((b) => store.selected.has(b.id)),
@@ -77,6 +82,9 @@ function toggleGroup() {
       <GroupIcon :icon="group.icon" :size="20" />
       <span>{{ group.name }}</span>
       <span class="count">{{ group.bookmarks.length }}</span>
+      <span v-if="offline.length" class="offline" :title="'离线：' + offline.map((b) => b.title).join('、')">
+        {{ offline.length }} 个离线
+      </span>
       <template v-if="store.admin && store.editMode">
         <button type="button" class="title-btn" :aria-label="'编辑分组 ' + group.name" @click="ui.editGroup(group)">
           <Pencil :size="14" />
@@ -95,7 +103,7 @@ function toggleGroup() {
         </button>
       </template>
       <button
-        v-if="store.selectMode && group.bookmarks.length"
+        v-if="store.admin && store.editMode && group.bookmarks.length"
         type="button"
         class="title-btn wide"
         :aria-pressed="groupAllSelected"
@@ -138,6 +146,16 @@ function toggleGroup() {
   font-size: 12px;
   font-weight: 400;
   opacity: 0.7;
+}
+.offline {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(255, 59, 48, 0.85);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 500;
+  text-shadow: none;
+  cursor: help;
 }
 .title-btn {
   display: inline-flex;

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { LocateFixed } from 'lucide-vue-next'
 import { api } from '../../api'
 import { useAppStore } from '../../stores/app'
@@ -30,6 +30,29 @@ onMounted(async () => {
     /* 忽略 */
   }
 })
+
+// 使用定位坐标时，显示天气服务解析出的地名
+const resolvedLocation = ref('')
+async function loadLocation() {
+  if (!weather.value.enabled || !weather.value.useCoords) return
+  try {
+    resolvedLocation.value = (await api.weather()).location
+  } catch {
+    resolvedLocation.value = '未知'
+  }
+}
+let locTimer: ReturnType<typeof setTimeout> | undefined
+watch(
+  () => [weather.value.enabled, weather.value.useCoords, weather.value.lat, weather.value.lon, weather.value.provider],
+  () => {
+    resolvedLocation.value = ''
+    clearTimeout(locTimer)
+    // 设置保存有 500ms 防抖，稍等再查询
+    locTimer = setTimeout(loadLocation, 1500)
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => clearTimeout(locTimer))
 
 async function saveSecrets(clear = false) {
   try {
@@ -69,9 +92,13 @@ function locate() {
 
 <template>
   <div>
+    <h3 class="sec">布局</h3>
+    <Switch v-model="w.compact" label="紧凑模式" hint="缩小时钟、一言改为单行，书签在首屏露出更多" />
+    <Switch v-model="w.frequent" label="显示最近常用" hint="根据每台设备自己的点击记录，在书签上方列出最常打开的" />
+
     <h3 class="sec">时间</h3>
     <Switch v-model="w.clock" label="显示时钟" />
-    <Switch v-model="w.showSeconds" label="显示秒" :disabled="!w.clock" />
+    <Switch v-model="w.showSeconds" label="显示秒" hint="每秒跳动比较抢眼，一般不需要" :disabled="!w.clock" />
     <Switch v-model="w.hour12" label="12 小时制" :disabled="!w.clock" />
     <Switch v-model="w.date" label="显示日期" />
 
@@ -86,22 +113,27 @@ function locate() {
         <Segmented v-model="weather.provider" :options="providers" label="天气数据来源" />
       </div>
       <div class="field">
-        <label for="w-city">城市</label>
-        <div class="row">
+        <span class="field-label">位置</span>
+        <!-- 用定位坐标时城市名不生效，不再显示（以前会出现“城市：北京”但实际是别处坐标的情况） -->
+        <div v-if="weather.useCoords" class="loc">
+          <span class="grow">
+            当前定位：<b>{{ resolvedLocation || '正在获取地名…' }}</b>
+            <span class="muted">（{{ weather.lat }}, {{ weather.lon }}）</span>
+          </span>
+          <button type="button" class="btn btn-sm" :disabled="locating" @click="locate"><LocateFixed :size="14" /> 重新定位</button>
+          <button type="button" class="btn btn-sm" @click="weather.useCoords = false">改用城市名</button>
+        </div>
+        <div v-else class="row">
           <input
             id="w-city"
             v-model.lazy="weather.city"
             class="input grow"
+            aria-label="城市"
             placeholder="如：北京、上海、Hangzhou"
-            :disabled="weather.useCoords"
           />
           <button type="button" class="btn" :disabled="locating" @click="locate">
             <LocateFixed :size="16" /> 定位
           </button>
-        </div>
-        <div v-if="weather.useCoords" class="field-hint row">
-          使用坐标 {{ weather.lat }}, {{ weather.lon }}
-          <button type="button" class="btn btn-sm" @click="weather.useCoords = false">改用城市名</button>
         </div>
       </div>
 
@@ -145,5 +177,15 @@ function locate() {
   padding: 12px;
   border-radius: 12px;
   background: var(--input-bg);
+}
+.loc {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--input-bg);
+  font-size: 13px;
 }
 </style>

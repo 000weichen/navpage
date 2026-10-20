@@ -14,8 +14,18 @@ import (
 
 // Target 是一个待检测的地址。
 type Target struct {
-	ID  string
-	URL string
+	ID    string
+	URL   string
+	Title string
+}
+
+// Change 是一次在线状态变化：连续 FailThreshold 次检测失败判定为离线，之后第一次成功判定为恢复。
+type Change struct {
+	ID     string
+	Title  string
+	URL    string
+	Online bool
+	Error  string
 }
 
 // Result 是检测结果。
@@ -32,9 +42,15 @@ type Checker struct {
 	client      *http.Client
 	Interval    time.Duration
 	Concurrency int
+	// FailThreshold 连续失败多少次才算离线，避免偶尔超时就发通知
+	FailThreshold int
+	// OnChange 每轮检测后调用一次（有变化时），在检测协程中执行
+	OnChange func([]Change)
 
 	mu      sync.RWMutex
 	results map[string]Result
+	fails   map[string]int  // 连续失败次数
+	down    map[string]bool // 已判定为离线（已通知过）
 	trigger chan struct{}
 }
 
@@ -52,10 +68,13 @@ func New() *Checker {
 			},
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
-		Interval:    5 * time.Minute,
-		Concurrency: 10,
-		results:     map[string]Result{},
-		trigger:     make(chan struct{}, 1),
+		Interval:      5 * time.Minute,
+		Concurrency:   10,
+		FailThreshold: 2,
+		results:       map[string]Result{},
+		fails:         map[string]int{},
+		down:          map[string]bool{},
+		trigger:       make(chan struct{}, 1),
 	}
 }
 
@@ -122,9 +141,48 @@ func (c *Checker) CheckAll(ctx context.Context, ts []Target) {
 		}(t)
 	}
 	wg.Wait()
+	// 正在关闭时所有请求都会失败，不能据此判定离线
+	if ctx.Err() != nil {
+		return
+	}
 	c.mu.Lock()
+	changes := c.track(ts, out)
 	c.results = out
 	c.mu.Unlock()
+	if len(changes) > 0 && c.OnChange != nil {
+		c.OnChange(changes)
+	}
+}
+
+// track 根据本轮结果更新连续失败计数，返回状态变化（调用方持有 c.mu）。
+func (c *Checker) track(ts []Target, out map[string]Result) []Change {
+	var changes []Change
+	seen := make(map[string]bool, len(ts))
+	for _, t := range ts {
+		seen[t.ID] = true
+		r := out[t.ID]
+		if r.Online {
+			c.fails[t.ID] = 0
+			if c.down[t.ID] {
+				delete(c.down, t.ID)
+				changes = append(changes, Change{ID: t.ID, Title: t.Title, URL: t.URL, Online: true})
+			}
+			continue
+		}
+		c.fails[t.ID]++
+		if c.fails[t.ID] >= c.FailThreshold && !c.down[t.ID] {
+			c.down[t.ID] = true
+			changes = append(changes, Change{ID: t.ID, Title: t.Title, URL: t.URL, Error: r.Error})
+		}
+	}
+	// 已删除或关闭检测的书签不再跟踪
+	for id := range c.fails {
+		if !seen[id] {
+			delete(c.fails, id)
+			delete(c.down, id)
+		}
+	}
+	return changes
 }
 
 // Check 检测单个地址：先 HEAD，失败或不支持时再 GET。收到任何 HTTP 响应即视为在线。

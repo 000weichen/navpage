@@ -28,7 +28,7 @@ const visible = computed(() => w.value.clock || w.value.date || w.value.weather.
 </script>
 
 <template>
-  <section v-if="visible" class="clock" aria-label="时间与天气">
+  <section v-if="visible" class="clock" :class="{ compact: w.compact }" aria-label="时间与天气">
     <time v-if="w.clock" class="time" :datetime="now.toISOString()">{{ time }}</time>
     <div class="sub">
       <span v-if="w.date">{{ date }}</span>
@@ -61,5 +61,21 @@ const visible = computed(() => w.value.clock || w.value.date || w.value.weather.
   gap: 4px 16px;
   font-size: 15px;
   opacity: 0.92;
+}
+/* 紧凑模式：时间和日期天气排成一行，给书签腾出首屏空间 */
+.clock.compact {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 4px 16px;
+  margin: 4px 0 14px;
+}
+.compact .time {
+  font-size: clamp(30px, 5vw, 40px);
+  font-weight: 400;
+}
+.compact .sub {
+  font-size: 14px;
 }
 </style>

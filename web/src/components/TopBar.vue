@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Globe, House, ListChecks, LogIn, LogOut, Menu, Radar, Search, Settings, SquarePen } from 'lucide-vue-next'
+import { Ellipsis, FileUp, Globe, House, LogIn, LogOut, Menu, Radar, Search, Settings, SquarePen, Stethoscope } from 'lucide-vue-next'
 import type { NetworkMode } from '../types'
 import { useAppStore } from '../stores/app'
 import { errMsg, useUiStore } from '../stores/ui'
@@ -31,6 +31,16 @@ async function logout() {
     ui.toast(errMsg(e), 'error')
   }
 }
+
+function openMore(e: MouseEvent) {
+  ui.openMenuAt(e.currentTarget as Element, [
+    { label: '扫描局域网服务', icon: Radar, action: () => (ui.scanOpen = true) },
+    { label: '导入浏览器书签', icon: FileUp, action: () => ui.openImport() },
+    { label: '书签体检', icon: Stethoscope, action: () => (ui.healthOpen = true) },
+    { divider: true, label: '' },
+    { label: '退出登录', icon: LogOut, action: () => void logout() },
+  ])
+}
 </script>
 
 <template>
@@ -57,33 +67,19 @@ async function logout() {
       <button
         type="button"
         class="chip-btn"
-        :class="{ active: store.selectMode }"
-        :aria-pressed="store.selectMode"
-        title="批量选择：选中多个书签后删除"
-        @click="store.setSelectMode(!store.selectMode)"
-      >
-        <ListChecks :size="16" />
-        <span class="txt">{{ store.selectMode ? '完成' : '选择' }}</span>
-      </button>
-      <button
-        type="button"
-        class="chip-btn"
         :class="{ active: store.editMode }"
         :aria-pressed="store.editMode"
-        title="编辑模式：拖拽排序、编辑书签"
+        title="编辑模式：拖拽排序、编辑书签、勾选后批量操作"
         @click="store.editMode = !store.editMode"
       >
         <SquarePen :size="16" />
         <span class="txt">{{ store.editMode ? '完成' : '编辑' }}</span>
       </button>
-      <button type="button" class="chip-btn" aria-label="扫描局域网服务" title="扫描局域网服务" @click="ui.scanOpen = true">
-        <Radar :size="16" />
-      </button>
       <button type="button" class="chip-btn" aria-label="设置" title="设置" @click="ui.openSettings()">
         <Settings :size="16" />
       </button>
-      <button type="button" class="chip-btn" aria-label="退出登录" title="退出登录" @click="logout">
-        <LogOut :size="16" />
+      <button type="button" class="chip-btn" aria-label="更多" title="更多" aria-haspopup="menu" @click="openMore">
+        <Ellipsis :size="16" />
       </button>
     </template>
     <button v-else type="button" class="chip-btn" aria-label="管理员登录" title="管理员登录" @click="ui.loginOpen = true">
@@ -138,7 +134,7 @@ async function logout() {
     display: none;
   }
 }
-/* 管理员登录后顶栏有 8 个按钮，360px 宽的手机上收紧间距 */
+/* 管理员登录后手机上有 6 个按钮，360px 宽的手机上收紧间距 */
 @media (max-width: 400px) {
   .topbar {
     gap: 5px;

@@ -298,6 +298,70 @@ func (d *Data) DeleteBookmarks(ids []string) int {
 	return n
 }
 
+// BookmarkPatch 批量修改书签的开关字段，nil 表示不修改。
+type BookmarkPatch struct {
+	Private     *bool `json:"private"`
+	StatusCheck *bool `json:"statusCheck"`
+	NewTab      *bool `json:"newTab"`
+}
+
+// PatchBookmarks 批量修改书签，不存在的 id 忽略，返回实际修改数量。
+func (d *Data) PatchBookmarks(ids []string, p BookmarkPatch) int {
+	want := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		want[id] = true
+	}
+	n := 0
+	for gi := range d.Groups {
+		for bi := range d.Groups[gi].Bookmarks {
+			b := &d.Groups[gi].Bookmarks[bi]
+			if !want[b.ID] {
+				continue
+			}
+			if p.Private != nil {
+				b.Private = *p.Private
+			}
+			if p.StatusCheck != nil {
+				b.StatusCheck = *p.StatusCheck
+			}
+			if p.NewTab != nil {
+				b.NewTab = *p.NewTab
+			}
+			n++
+		}
+	}
+	return n
+}
+
+// MoveBookmarks 把多个书签按页面上的先后顺序追加到目标分组末尾，已在目标分组中的不动。返回移动数量。
+func (d *Data) MoveBookmarks(ids []string, groupID string) (int, error) {
+	ti := d.GroupIndex(groupID)
+	if ti < 0 {
+		return 0, ErrNotFound
+	}
+	want := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		want[id] = true
+	}
+	var moved []Bookmark
+	for gi := range d.Groups {
+		if gi == ti {
+			continue
+		}
+		kept := d.Groups[gi].Bookmarks[:0]
+		for _, b := range d.Groups[gi].Bookmarks {
+			if want[b.ID] {
+				moved = append(moved, b)
+				continue
+			}
+			kept = append(kept, b)
+		}
+		d.Groups[gi].Bookmarks = kept
+	}
+	d.Groups[ti].Bookmarks = append(d.Groups[ti].Bookmarks, moved...)
+	return len(moved), nil
+}
+
 // ReorderBookmarks 将分组内书签按 ids 排序。ids 中属于其他分组的书签会被移动到该分组。
 func (d *Data) ReorderBookmarks(groupID string, ids []string) error {
 	gi := d.GroupIndex(groupID)

@@ -14,12 +14,16 @@ vi.mock('../api', () => ({
     updateSettings: vi.fn(() => Promise.resolve()),
     status: vi.fn(() => Promise.resolve({})),
     deleteBookmarks: vi.fn((ids: string[]) => Promise.resolve({ deleted: ids.length })),
+    deleteBookmarksOnUnload: vi.fn(),
+    patchBookmarks: vi.fn((ids: string[]) => Promise.resolve({ updated: ids.length })),
+    moveBookmarks: vi.fn((ids: string[]) => Promise.resolve({ moved: ids.length })),
   },
   ApiError: class extends Error {},
 }))
 
 import { api } from '../api'
-import { useAppStore } from './app'
+import { SIDEBAR_AUTO_COLLAPSE, UNDO_MS, useAppStore } from './app'
+import { useUiStore } from './ui'
 import Sidebar from '../components/Sidebar.vue'
 
 const bm = (id: string): Bookmark => ({ ...emptyBookmark(), id, title: id, url: `https://${id}.com` })
@@ -111,12 +115,10 @@ describe('app store', () => {
     vi.useRealTimers()
   })
 
-  it('批量选择与删除', async () => {
+  it('编辑模式下批量选择与立即删除', async () => {
     const s = useAppStore()
     await s.load()
     s.editMode = true
-    s.setSelectMode(true)
-    expect(s.editMode).toBe(false)
     s.toggleSelected('a')
     s.toggleSelected('x')
     s.toggleSelected('b')
@@ -130,12 +132,94 @@ describe('app store', () => {
     expect(s.groups[1].bookmarks).toHaveLength(0)
     expect(s.selected.size).toBe(0)
 
-    // 进入编辑模式会退出选择模式并清空选择
+    // 退出编辑模式清空选择
     s.toggleSelected('b')
-    s.editMode = true
+    s.editMode = false
     await nextTick()
-    expect(s.selectMode).toBe(false)
     expect(s.selected.size).toBe(0)
+  })
+
+  it('删除可撤销：到时才提交，撤销后回到原位', async () => {
+    vi.useFakeTimers()
+    const s = useAppStore()
+    await s.load()
+    const ui = useUiStore()
+
+    expect(s.removeBookmarks(['b', 'x'])).toBe(2)
+    expect(s.groups[0].bookmarks.map((b) => b.id)).toEqual(['a', 'c'])
+    expect(api.deleteBookmarks).not.toHaveBeenCalled()
+    const t = ui.toasts.at(-1)!
+    expect(t.message).toBe('已删除 2 个书签')
+    expect(t.action?.label).toBe('撤销')
+
+    // 撤销期间重新加载，被删除的书签不能“复活”
+    await s.load(true)
+    expect(s.groups[0].bookmarks.map((b) => b.id)).toEqual(['a', 'c'])
+
+    t.action!.run()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(s.groups[0].bookmarks.map((b) => b.id)).toEqual(['a', 'b', 'c'])
+    expect(s.groups[1].bookmarks.map((b) => b.id)).toEqual(['x'])
+    expect(api.deleteBookmarks).not.toHaveBeenCalled()
+
+    // 不撤销：UNDO_MS 后提交
+    s.removeBookmarks(['a'])
+    await vi.advanceTimersByTimeAsync(UNDO_MS + 10)
+    expect(api.deleteBookmarks).toHaveBeenCalledWith(['a'])
+
+    // 连续删除：上一批立即提交，只有最新一批可以撤销
+    s.removeBookmarks(['b'])
+    s.removeBookmarks(['c'])
+    await nextTick()
+    expect(api.deleteBookmarks).toHaveBeenLastCalledWith(['b'])
+    s.undoRemove()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(s.groups[0].bookmarks.map((b) => b.id)).toEqual(['c'])
+    vi.useRealTimers()
+  })
+
+  it('页面关闭时提交待撤销的删除', async () => {
+    const s = useAppStore()
+    await s.load()
+    s.removeBookmarks(['a'])
+    s.flushPendingDelete()
+    expect(api.deleteBookmarksOnUnload).toHaveBeenCalledWith(['a'])
+    // 已提交的不能再撤销
+    await s.undoRemove()
+    expect(s.groups[0].bookmarks.map((b) => b.id)).toEqual(['b', 'c'])
+  })
+
+  it('批量设置与批量移动', async () => {
+    const s = useAppStore()
+    await s.load()
+    await s.patchBookmarks(['a', 'x'], { private: true })
+    expect(api.patchBookmarks).toHaveBeenCalledWith(['a', 'x'], { private: true })
+    expect(s.findGroup('g1')!.bookmarks[0].private).toBe(true)
+    expect(s.findGroup('g2')!.bookmarks[0].private).toBe(true)
+
+    // x 已在目标分组中不动，其余按页面顺序追加
+    expect(await s.moveBookmarks(['c', 'a', 'x'], 'g2')).toBe(2)
+    expect(api.moveBookmarks).toHaveBeenCalledWith(['c', 'a', 'x'], 'g2')
+    expect(s.findGroup('g1')!.bookmarks.map((b) => b.id)).toEqual(['b'])
+    expect(s.findGroup('g2')!.bookmarks.map((b) => b.id)).toEqual(['x', 'a', 'c'])
+
+    // 失败时重新加载恢复服务端数据
+    vi.mocked(api.moveBookmarks).mockRejectedValueOnce(new Error('boom'))
+    await expect(s.moveBookmarks(['b'], 'g2')).rejects.toThrow('boom')
+    expect(s.findGroup('g1')!.bookmarks).toHaveLength(3)
+  })
+
+  it('分组少时侧边栏默认收起，手动切换后记住', async () => {
+    const s = useAppStore()
+    expect(s.sidebarCollapsed).toBe(false) // 还没有分组
+    await s.load()
+    expect(s.groups.length).toBeLessThanOrEqual(SIDEBAR_AUTO_COLLAPSE)
+    expect(s.sidebarCollapsed).toBe(true)
+    s.toggleSidebar()
+    expect(s.sidebarCollapsed).toBe(false)
+    expect(localStorage.getItem('np.sidebar')).toBe('0')
+    s.toggleSidebar()
+    expect(localStorage.getItem('np.sidebar')).toBe('1')
   })
 
   it('访客修改设置不会保存', async () => {

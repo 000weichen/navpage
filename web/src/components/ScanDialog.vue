@@ -5,6 +5,7 @@ import { api } from '../api'
 import { useAppStore } from '../stores/app'
 import { errMsg, useUiStore } from '../stores/ui'
 import type { BookmarkInput, DockerContainer, ScanInfo, ScanResult, ScanSnapshot } from '../types'
+import { isJunkTitle, normUrl } from '../utils/health'
 import { isPrivateHost } from '../utils/network'
 import { countPorts } from '../utils/validate'
 import BookmarkIcon from './BookmarkIcon.vue'
@@ -36,7 +37,7 @@ const dockerSelected = reactive(new Set<string>())
 const running = computed(() => job.value?.state === 'running')
 const progress = computed(() => (job.value && job.value.total ? Math.round((job.value.done / job.value.total) * 100) : 0))
 
-const norm = (u: string) => u.replace(/\/+$/, '').toLowerCase()
+const norm = normUrl
 const existing = computed(() => {
   const s = new Set<string>()
   store.groups.forEach((g) => g.bookmarks.forEach((b) => {
@@ -45,9 +46,44 @@ const existing = computed(() => {
   }))
   return s
 })
+const existingTitles = computed(() => new Set(store.groups.flatMap((g) => g.bookmarks.map((b) => b.title.trim().toLowerCase()))))
 
 const keyOf = (r: ScanResult) => `${r.ip}:${r.port}`
-const defaultName = (r: ScanResult) => r.service || r.title || `${r.ip}:${r.port}`
+const defaultName = (r: ScanResult) => r.name || r.service || (isJunkTitle(r.title) ? '' : r.title) || `${r.ip}:${r.port}`
+
+/**
+ * 每个结果的重复提示：已添加（地址相同）、同名书签已存在、同一设备的其他端口
+ * （例如飞牛同时开放 5666 / 5667，只默认勾选第一个）。
+ */
+const dupOf = computed(() => {
+  const out = new Map<string, string>()
+  const firstOfService = new Map<string, string>()
+  for (const r of job.value?.results ?? []) {
+    const k = keyOf(r)
+    if (existing.value.has(norm(r.url))) {
+      out.set(k, '已添加')
+      continue
+    }
+    if (existingTitles.value.has(defaultName(r).trim().toLowerCase()) && !isJunkTitle(defaultName(r))) {
+      out.set(k, '同名书签已存在')
+      continue
+    }
+    if (r.service) {
+      const sk = `${r.ip}|${r.service}`
+      const first = firstOfService.get(sk)
+      if (first) out.set(k, `同一设备的其他端口（${first}）`)
+      else firstOfService.set(sk, String(r.port))
+    }
+  }
+  return out
+})
+
+// 按服务类型自动分组：识别出类别的放进对应分组（没有就新建），其余放进“其他服务”
+const autoGroup = ref(false)
+const categoryIcons: Record<string, string> = {
+  影音媒体: 'lucide:film', '存储与 NAS': 'lucide:hard-drive', 网络设备: 'lucide:router',
+  开发运维: 'lucide:server', 智能家居: 'lucide:house', 其他服务: 'lucide:layers',
+}
 
 watch(
   () => ui.scanOpen,
@@ -99,7 +135,7 @@ function poll() {
       job.value = await api.getScan(job.value.id)
       // 新发现且尚未添加过的服务默认勾选
       for (const r of job.value.results) {
-        if (!prev.has(keyOf(r)) && !existing.value.has(norm(r.url))) selected.add(keyOf(r))
+        if (!prev.has(keyOf(r)) && !dupOf.value.has(keyOf(r))) selected.add(keyOf(r))
       }
       if (job.value.state === 'running' && ui.scanOpen) poll()
     } catch (e) {
@@ -132,15 +168,17 @@ function toggle(set: Set<string>, k: string) {
   else set.add(k)
 }
 
-async function addBookmarks(list: Partial<BookmarkInput>[], done: () => void) {
-  if (!groupId.value) {
+/** 把书签分批加入各自的分组：buckets 的键是分组 ID。 */
+async function addBookmarks(buckets: Map<string, Partial<BookmarkInput>[]>, done: () => void) {
+  if (!buckets.size || [...buckets.keys()].some((id) => !id)) {
     error.value = '请先创建分组'
     return
   }
   adding.value = true
   try {
-    const added = await store.batchAdd(groupId.value, list)
-    ui.toast(`已添加 ${added.length} 个书签`, 'success')
+    let n = 0
+    for (const [gid, list] of buckets) n += (await store.batchAdd(gid, list)).length
+    ui.toast(`已添加 ${n} 个书签${buckets.size > 1 ? `到 ${buckets.size} 个分组` : ''}`, 'success')
     done()
   } catch (e) {
     error.value = errMsg(e)
@@ -149,18 +187,34 @@ async function addBookmarks(list: Partial<BookmarkInput>[], done: () => void) {
   }
 }
 
-function addScanned() {
-  const list = (job.value?.results ?? [])
-    .filter((r) => selected.has(keyOf(r)))
-    .map<Partial<BookmarkInput>>((r) => ({
-      title: (names[keyOf(r)] ?? defaultName(r)).slice(0, 60),
-      internalUrl: r.url,
-      url: '',
-      icon: { type: 'auto', value: r.icon || '' },
-      statusCheck: true,
-      newTab: true,
-    }))
-  void addBookmarks(list, () => selected.clear())
+/** 找到同名分组，没有就新建。 */
+async function groupForCategory(cat: string): Promise<string> {
+  const g = store.groups.find((x) => x.name === cat)
+  if (g) return g.id
+  return (await store.createGroup({ name: cat, icon: categoryIcons[cat] ?? 'lucide:folder', private: false })).id
+}
+
+async function addScanned() {
+  const picked = (job.value?.results ?? []).filter((r) => selected.has(keyOf(r)))
+  const toInput = (r: ScanResult): Partial<BookmarkInput> => ({
+    title: (names[keyOf(r)] ?? defaultName(r)).trim().slice(0, 60),
+    internalUrl: r.url,
+    url: '',
+    icon: { type: 'auto', value: r.icon || '' },
+    statusCheck: true,
+    newTab: true,
+  })
+  const buckets = new Map<string, Partial<BookmarkInput>[]>()
+  try {
+    for (const r of picked) {
+      const gid = autoGroup.value ? await groupForCategory(r.category || '其他服务') : groupId.value
+      buckets.set(gid, [...(buckets.get(gid) ?? []), toInput(r)])
+    }
+  } catch (e) {
+    error.value = '创建分组失败：' + errMsg(e)
+    return
+  }
+  void addBookmarks(buckets, () => selected.clear())
 }
 
 // ---- Docker 容器 ----
@@ -217,7 +271,7 @@ function addContainers() {
       }
       return b
     })
-  void addBookmarks(list, () => dockerSelected.clear())
+  void addBookmarks(new Map([[groupId.value, list]]), () => dockerSelected.clear())
 }
 
 onBeforeUnmount(stopPolling)
@@ -301,7 +355,7 @@ onBeforeUnmount(stopPolling)
           </tr>
         </thead>
         <tbody>
-          <tr v-for="r in job.results" :key="keyOf(r)" :class="{ dim: existing.has(norm(r.url)) }">
+          <tr v-for="r in job.results" :key="keyOf(r)" :class="{ dim: dupOf.has(keyOf(r)) }">
             <td class="ck">
               <input type="checkbox" :checked="selected.has(keyOf(r))" :aria-label="'选择 ' + defaultName(r)" @change="toggle(selected, keyOf(r))" />
             </td>
@@ -320,7 +374,8 @@ onBeforeUnmount(stopPolling)
             <td><a :href="r.url" target="_blank" rel="noopener noreferrer">{{ r.url }}</a></td>
             <td class="svc">
               {{ r.service || '—' }}
-              <span v-if="existing.has(norm(r.url))" class="tag">已添加</span>
+              <span v-if="r.category" class="muted small cat">{{ r.category }}</span>
+              <span v-if="dupOf.has(keyOf(r))" class="tag">{{ dupOf.get(keyOf(r)) }}</span>
             </td>
           </tr>
         </tbody>
@@ -372,8 +427,11 @@ onBeforeUnmount(stopPolling)
     <div v-if="error" class="field-error" role="alert">{{ error }}</div>
 
     <template #footer>
+      <label v-if="tab === 'lan'" class="nowrap auto-group" title="影音媒体、存储与 NAS、网络设备等，分组不存在时自动创建">
+        <input v-model="autoGroup" type="checkbox" /> 按服务类型分组
+      </label>
       <label for="scan-group" class="nowrap">添加到</label>
-      <select id="scan-group" v-model="groupId" class="input group-select">
+      <select id="scan-group" v-model="groupId" class="input group-select" :disabled="tab === 'lan' && autoGroup">
         <option v-for="g in store.groups" :key="g.id" :value="g.id">{{ g.name }}</option>
       </select>
       <button
@@ -475,8 +533,23 @@ onBeforeUnmount(stopPolling)
 .svc {
   white-space: nowrap;
 }
+.cat {
+  display: block;
+}
+.auto-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+  cursor: pointer;
+}
+.auto-group input {
+  accent-color: var(--primary);
+}
 .tag {
-  margin-left: 4px;
+  display: inline-block;
+  margin-top: 2px;
+  white-space: normal;
   font-size: 11px;
   padding: 0 5px;
   border-radius: 4px;

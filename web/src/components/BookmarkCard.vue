@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Check, Copy, ExternalLink, FolderInput, Lock, Pencil, Trash2 } from 'lucide-vue-next'
+import { Check, Copy, ExternalLink, FolderInput, Lock, Pencil, SquareCheck, StarOff, Trash2 } from 'lucide-vue-next'
 import type { Bookmark, Group } from '../types'
 import { useAppStore } from '../stores/app'
 import { errMsg, useUiStore, type MenuItem } from '../stores/ui'
+import { forgetVisit, recordVisit } from '../utils/usage'
 import BookmarkIcon from './BookmarkIcon.vue'
 
-const props = defineProps<{ bookmark: Bookmark; group: Group }>()
+// inFrequent：显示在“常用”区域（不参与拖拽和批量选择）
+const props = defineProps<{ bookmark: Bookmark; group: Group; inFrequent?: boolean }>()
 const store = useAppStore()
 const ui = useUiStore()
 
@@ -14,6 +16,7 @@ const href = computed(() => store.hrefOf(props.bookmark))
 const layout = computed(() => store.settings.theme.cardLayout)
 const showDesc = computed(() => store.settings.theme.showDesc && layout.value === 'row' && !!props.bookmark.description)
 const status = computed(() => (store.admin && props.bookmark.statusCheck ? store.status[props.bookmark.id] : undefined))
+const offline = computed(() => status.value?.online === false)
 const statusLabel = computed(() => {
   const s = status.value
   if (!s) return ''
@@ -24,24 +27,39 @@ const tooltip = computed(() => {
   return [b.title, b.description, href.value, statusLabel.value].filter(Boolean).join('\n')
 })
 
-const isSelected = computed(() => store.selectMode && store.selected.has(props.bookmark.id))
+const selectable = computed(() => store.admin && store.editMode && !props.inFrequent)
+const isSelected = computed(() => selectable.value && store.selected.has(props.bookmark.id))
 
 function onClick(e: MouseEvent) {
-  if (store.selectMode) {
-    e.preventDefault()
-    store.toggleSelected(props.bookmark.id)
-  } else if (store.editMode) {
+  if (store.editMode && store.admin) {
     e.preventDefault()
     ui.editBookmark(props.bookmark, props.group.id)
+    return
+  }
+  recordVisit(props.bookmark.id)
+}
+
+// 中键在新标签页打开，同样计入使用频率
+function onAuxClick(e: MouseEvent) {
+  if (e.button === 1 && !store.editMode) recordVisit(props.bookmark.id)
+}
+
+// 编辑模式下空格切换勾选（回车仍是打开编辑）
+function onKeydown(e: KeyboardEvent) {
+  if (selectable.value && e.key === ' ') {
+    e.preventDefault()
+    store.toggleSelected(props.bookmark.id)
   }
 }
 
-// 选择模式下卡片作为复选框：空格切换（回车由链接的 click 处理）
-function onKeydown(e: KeyboardEvent) {
-  if (store.selectMode && e.key === ' ') {
-    e.preventDefault()
-    store.toggleSelected(props.bookmark.id)
-  }
+function openNewTab() {
+  recordVisit(props.bookmark.id)
+  window.open(href.value, '_blank', 'noopener,noreferrer')
+}
+
+function selectThis() {
+  store.editMode = true
+  store.toggleSelected(props.bookmark.id, true)
 }
 
 async function copyLink() {
@@ -53,14 +71,9 @@ async function copyLink() {
   }
 }
 
-async function remove() {
-  if (!(await ui.confirm(`确定删除书签「${props.bookmark.title}」吗？`, { danger: true, confirmText: '删除' }))) return
-  try {
-    await store.deleteBookmark(props.bookmark.id)
-    ui.toast('已删除', 'success')
-  } catch (e) {
-    ui.toast(errMsg(e), 'error')
-  }
+// 直接删除，提示里可以撤销
+function remove() {
+  store.removeBookmarks([props.bookmark.id])
 }
 
 async function moveTo(g: Group) {
@@ -75,11 +88,16 @@ async function moveTo(g: Group) {
 function onContextMenu(e: MouseEvent) {
   e.preventDefault()
   const items: MenuItem[] = [
-    { label: '在新标签页打开', icon: ExternalLink, action: () => window.open(href.value, '_blank', 'noopener,noreferrer') },
+    { label: '在新标签页打开', icon: ExternalLink, action: openNewTab },
     { label: '复制链接', icon: Copy, action: copyLink },
   ]
+  if (props.inFrequent) items.push({ label: '从常用中移除', icon: StarOff, action: () => forgetVisit(props.bookmark.id) })
   if (store.admin) {
-    items.push({ divider: true, label: '' }, { label: '编辑', icon: Pencil, action: () => ui.editBookmark(props.bookmark, props.group.id) })
+    items.push(
+      { divider: true, label: '' },
+      { label: '编辑', icon: Pencil, action: () => ui.editBookmark(props.bookmark, props.group.id) },
+      { label: '选择（批量操作）', icon: SquareCheck, action: selectThis },
+    )
     const others = store.groups.filter((g) => g.id !== props.group.id)
     if (others.length) {
       items.push({ label: '移动到', icon: FolderInput, header: true })
@@ -92,34 +110,52 @@ function onContextMenu(e: MouseEvent) {
 </script>
 
 <template>
-  <a
-    class="card"
-    :class="[layout, { editing: store.editMode, selecting: store.selectMode, selected: isSelected }]"
-    :href="href"
-    :target="bookmark.newTab ? '_blank' : undefined"
-    rel="noopener noreferrer"
-    :title="tooltip"
-    :aria-label="bookmark.title + (statusLabel ? '，' + statusLabel : '')"
-    :role="store.selectMode ? 'checkbox' : undefined"
-    :aria-checked="store.selectMode ? isSelected : undefined"
-    @click="onClick"
-    @keydown="onKeydown"
-    @contextmenu="onContextMenu"
-  >
-    <span v-if="store.selectMode" class="sel" aria-hidden="true"><Check v-if="isSelected" :size="12" :stroke-width="3" /></span>
-    <span class="icon-wrap" :class="{ letter: bookmark.icon.type === 'letter' || !bookmark.icon.value }">
-      <BookmarkIcon :icon="bookmark.icon" :title="bookmark.title" />
-      <span v-if="status" class="dot" :class="status.online ? 'on' : 'off'" />
-    </span>
-    <span class="text">
-      <span class="title">{{ bookmark.title }}</span>
-      <span v-if="showDesc" class="desc">{{ bookmark.description }}</span>
-    </span>
-    <span v-if="bookmark.private && store.admin" class="lock" title="私密：访客不可见"><Lock :size="12" /></span>
-  </a>
+  <div class="card-wrap" :class="{ selected: isSelected }" :data-id="bookmark.id">
+    <a
+      class="card"
+      :class="[layout, { editing: store.editMode && store.admin, offline }]"
+      :href="href"
+      :target="bookmark.newTab ? '_blank' : undefined"
+      rel="noopener noreferrer"
+      :title="tooltip"
+      :aria-label="bookmark.title + (statusLabel ? '，' + statusLabel : '')"
+      @click="onClick"
+      @auxclick="onAuxClick"
+      @keydown="onKeydown"
+      @contextmenu="onContextMenu"
+    >
+      <span class="icon-wrap" :class="{ letter: bookmark.icon.type === 'letter' || !bookmark.icon.value }">
+        <BookmarkIcon :icon="bookmark.icon" :title="bookmark.title" />
+        <span v-if="status" class="dot" :class="status.online ? 'on' : 'off'" />
+      </span>
+      <span class="text">
+        <span class="title">{{ bookmark.title }}</span>
+        <span v-if="showDesc" class="desc">{{ bookmark.description }}</span>
+      </span>
+      <span v-if="bookmark.private && store.admin" class="lock" title="私密：访客不可见"><Lock :size="12" /></span>
+    </a>
+    <button
+      v-if="selectable"
+      type="button"
+      class="sel"
+      :aria-pressed="isSelected"
+      :aria-label="(isSelected ? '取消选择 ' : '选择 ') + bookmark.title"
+      @click="store.toggleSelected(bookmark.id)"
+    >
+      <Check v-if="isSelected" :size="12" :stroke-width="3" />
+    </button>
+  </div>
 </template>
 
 <style scoped>
+.card-wrap {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+.card-wrap > .card {
+  flex: 1;
+}
 /* 参考 Apple 的材质卡片：高饱和毛玻璃、发丝描边、低对比柔和阴影，悬停轻微放大、按下回弹 */
 .card {
   --spring: cubic-bezier(0.25, 1, 0.5, 1);
@@ -167,11 +203,8 @@ function onContextMenu(e: MouseEvent) {
 .card.editing {
   cursor: grab;
 }
-/* 选择模式：未选中的稍微变淡，选中的加主题色描边，左上角是勾选圆点 */
-.card.selecting:not(.selected) {
-  opacity: 0.75;
-}
-.card.selected {
+/* 编辑模式：选中的加主题色描边，左上角是勾选圆点 */
+.selected .card {
   box-shadow:
     0 0 0 2px var(--primary),
     var(--card-shadow);
@@ -180,23 +213,40 @@ function onContextMenu(e: MouseEvent) {
   position: absolute;
   top: -6px;
   left: -6px;
-  z-index: 1;
+  z-index: 2;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
   border-radius: 50%;
   border: 1.5px solid rgba(255, 255, 255, 0.9);
-  background: rgba(0, 0, 0, 0.25);
+  background: rgba(0, 0, 0, 0.3);
   color: #fff;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
   transition: background 0.15s, border-color 0.15s;
+}
+/* 加大触控区域，手机上更容易点中 */
+.sel::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+.sel:hover {
+  background: rgba(0, 0, 0, 0.45);
 }
 .selected .sel {
   border-color: var(--primary);
   background: var(--primary);
   color: var(--on-primary);
+}
+/* 离线：图标和文字变灰（状态点保持红色），不只依赖颜色区分 */
+.card.offline .icon-wrap :deep(.bicon),
+.card.offline .text {
+  filter: grayscale(1);
+  opacity: 0.55;
 }
 .card.editing::after {
   content: '';
@@ -254,6 +304,18 @@ function onContextMenu(e: MouseEvent) {
 }
 .dot.off {
   background: #ff3b30;
+}
+/* 离线的圆点中间加一道白横线，色弱用户也能和在线区分 */
+.dot.off::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 50%;
+  height: 1.5px;
+  margin-top: -0.75px;
+  border-radius: 1px;
+  background: #fff;
 }
 .text {
   display: flex;

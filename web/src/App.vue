@@ -11,6 +11,7 @@ import ClockWidget from './components/ClockWidget.vue'
 import CommandPalette from './components/CommandPalette.vue'
 import ConfirmDialog from './components/ConfirmDialog.vue'
 import ContextMenu from './components/ContextMenu.vue'
+import FrequentSection from './components/FrequentSection.vue'
 import HitokotoWidget from './components/HitokotoWidget.vue'
 import LoginDialog from './components/LoginDialog.vue'
 import SearchBar from './components/SearchBar.vue'
@@ -25,6 +26,7 @@ const BookmarkEditor = defineAsyncComponent(() => import('./components/BookmarkE
 const ScanDialog = defineAsyncComponent(() => import('./components/ScanDialog.vue'))
 const ImportDialog = defineAsyncComponent(() => import('./components/ImportDialog.vue'))
 const SelectionBar = defineAsyncComponent(() => import('./components/SelectionBar.vue'))
+const HealthDialog = defineAsyncComponent(() => import('./components/HealthDialog.vue'))
 
 const store = useAppStore()
 const ui = useUiStore()
@@ -64,6 +66,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         <ClockWidget />
         <SearchBar ref="searchBar" />
         <HitokotoWidget v-if="store.settings.widgets.hitokoto && !store.loading" />
+        <FrequentSection v-if="store.settings.widgets.frequent && !store.loading && !store.loadError && !store.editMode" />
         <div v-if="store.loading" class="skeleton-grid" aria-busy="true" aria-label="加载中">
           <div class="skeleton sk-title" />
           <div class="grid">
@@ -87,7 +90,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
     <BookmarkEditor />
     <ScanDialog />
     <ImportDialog />
-    <SelectionBar v-if="store.selectMode" />
+    <HealthDialog v-if="ui.healthOpen" />
+    <SelectionBar v-if="store.editMode" />
   </template>
   <ConfirmDialog />
   <ContextMenu />

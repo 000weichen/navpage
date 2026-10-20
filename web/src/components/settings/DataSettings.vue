@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { Download, FileJson, FileUp, LoaderCircle } from 'lucide-vue-next'
+import { Download, FileJson, FileUp, LoaderCircle, Stethoscope } from 'lucide-vue-next'
 import { api } from '../../api'
 import { useAppStore } from '../../stores/app'
 import { errMsg, useUiStore } from '../../stores/ui'
@@ -28,6 +28,11 @@ async function exportJson() {
   } finally {
     busy.value = false
   }
+}
+
+function openHealth() {
+  ui.settingsOpen = false
+  ui.healthOpen = true
 }
 
 async function importFile(e: Event) {
@@ -59,11 +64,21 @@ async function importFile(e: Event) {
 <template>
   <div>
     <section class="card">
+      <h3>书签体检</h3>
+      <p class="field-hint">找出标题是“307 Temporary Redirect”、容器 ID、纯 IP 的书签，以及重复和离线的书签，就地修复。</p>
+      <button type="button" class="btn" @click="openHealth"><Stethoscope :size="16" /> 开始体检</button>
+    </section>
+
+    <section class="card">
       <h3>备份</h3>
       <p class="field-hint">导出全部分组、书签和设置（不包含 API Key 等敏感配置和上传的图片文件）。</p>
       <button type="button" class="btn btn-primary" :disabled="busy" @click="exportJson">
         <Download :size="16" /> 导出 JSON
       </button>
+      <p class="field-hint auto">
+        服务端每天自动保存一份快照（保留 7 天），每次导入前也会自动保存一份（保留 5 份），位于数据目录的 <code>backups/</code>。
+        需要恢复时，用“选择备份文件”导入其中的 JSON 即可。
+      </p>
     </section>
 
     <section class="card">
@@ -105,5 +120,14 @@ h3 {
 }
 .card .field-hint {
   margin: 0 0 10px;
+}
+.card .field-hint.auto {
+  margin: 10px 0 0;
+}
+code {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--hover-bg);
+  font-size: 11.5px;
 }
 </style>

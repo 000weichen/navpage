@@ -37,6 +37,10 @@ type Result struct {
 	Title   string `json:"title"`
 	Service string `json:"service"`
 	Icon    string `json:"icon"`
+	// Name 建议的书签名称（已过滤“307 Temporary Redirect”等无意义标题）
+	Name string `json:"name"`
+	// Category 服务类别，识别不了时为空
+	Category string `json:"category"`
 }
 
 // Snapshot 任务状态快照。
@@ -296,6 +300,7 @@ func (s *Scanner) probeHTTP(ctx context.Context, p probe) (Result, bool) {
 		}
 		title := extractTitle(body)
 		r := Result{IP: p.ip.String(), Port: p.port, URL: u, Title: title, Service: Fingerprint(title, resp.Header, body)}
+		r.Name, r.Category = DisplayName(r), Category(r.Service)
 		if s.icons != nil {
 			ictx, cancel := context.WithTimeout(ctx, 15*time.Second)
 			r.Icon, _ = s.icons.FetchIcon(ictx, u)

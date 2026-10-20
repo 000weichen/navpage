@@ -102,6 +102,41 @@ func TestFingerprint(t *testing.T) {
 	}
 }
 
+func TestJunkTitleAndDisplayName(t *testing.T) {
+	junk := []string{
+		"", "307 Temporary Redirect", "404 Not Found", "HTTP 502", "Error", "a2d8f9590197", "192.168.28.15:443",
+		"http://10.0.0.1:8080/", "localhost", "Welcome to nginx!", "Index of /", "403 Forbidden", "Vite App", "登录",
+	}
+	for _, s := range junk {
+		if !IsJunkTitle(s) {
+			t.Errorf("%q 应判定为无意义标题", s)
+		}
+	}
+	good := []string{"New API", "MiniDLNA 1.3.3", "Home Assistant", "我的网盘", "Sub2API - AI API Gateway", "Error Tracker"}
+	for _, s := range good {
+		if IsJunkTitle(s) {
+			t.Errorf("%q 不应判定为无意义标题", s)
+		}
+	}
+	cases := []struct {
+		r    Result
+		want string
+	}{
+		{Result{IP: "192.168.1.2", Port: 80, Title: "OpenWrt - LuCI", Service: "OpenWrt"}, "OpenWrt"},
+		{Result{IP: "192.168.1.2", Port: 3000, Title: "New API"}, "New API"},
+		{Result{IP: "192.168.1.2", Port: 8080, Title: "307 Temporary Redirect"}, "192.168.1.2:8080"},
+		{Result{IP: "192.168.1.2", Port: 9000, Title: ""}, "192.168.1.2:9000"},
+	}
+	for _, c := range cases {
+		if got := DisplayName(c.r); got != c.want {
+			t.Errorf("%+v => %q, want %q", c.r, got, c.want)
+		}
+	}
+	if Category("Jellyfin") != catMedia || Category("OpenWrt") != catNetwork || Category("未知") != "" {
+		t.Fatal("服务类别错误")
+	}
+}
+
 type fakeIcons struct{}
 
 func (fakeIcons) FetchIcon(ctx context.Context, urls ...string) (string, error) {
@@ -143,7 +178,7 @@ func TestScanLocalhost(t *testing.T) {
 				t.Fatalf("结果错误: %+v", got)
 			}
 			r := got.Results[0]
-			if r.Service != "Jellyfin" || r.Port != port || r.Icon != "/icons/fake.png" {
+			if r.Service != "Jellyfin" || r.Port != port || r.Icon != "/icons/fake.png" || r.Name != "Jellyfin" || r.Category != catMedia {
 				t.Fatalf("识别错误: %+v", r)
 			}
 			return

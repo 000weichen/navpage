@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 func TestOpenCreatesDefaults(t *testing.T) {
@@ -209,6 +211,76 @@ func TestDeleteBookmarksAndAppendUnique(t *testing.T) {
 	n := d.AppendUnique(0, []Bookmark{{URL: "https://a.com"}, {URL: "https://new.com"}, {URL: "https://new.com"}})
 	if n != 1 || len(d.Groups[0].Bookmarks) != 3 || d.Groups[0].Bookmarks[2].ID == "" {
 		t.Fatalf("追加去重错误: %d %+v", n, d.Groups[0].Bookmarks)
+	}
+}
+
+func TestSnapshots(t *testing.T) {
+	s, _ := Open(t.TempDir())
+	day := time.Date(2026, 10, 1, 10, 0, 0, 0, time.Local)
+	for i := 0; i < 10; i++ {
+		d := day.AddDate(0, 0, i)
+		if wrote, err := s.DailySnapshot(d); err != nil || !wrote {
+			t.Fatalf("第 %d 天应写入快照: %v", i, err)
+		}
+		// 同一天第二次不重复写
+		if wrote, _ := s.DailySnapshot(d.Add(time.Hour)); wrote {
+			t.Fatal("同一天不应重复写入")
+		}
+	}
+	for i := 0; i < 8; i++ {
+		if err := s.PreImportSnapshot(day.Add(time.Duration(i) * time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	entries, _ := os.ReadDir(s.BackupsDir())
+	var daily, pre []string
+	for _, e := range entries {
+		switch {
+		case strings.HasPrefix(e.Name(), dailyPrefix):
+			daily = append(daily, e.Name())
+		case strings.HasPrefix(e.Name(), importPrefix):
+			pre = append(pre, e.Name())
+		}
+	}
+	if len(daily) != keepDaily || daily[0] != "daily-20261004.json" {
+		t.Fatalf("每日快照应保留最近 %d 份: %v", keepDaily, daily)
+	}
+	if len(pre) != keepPreImport {
+		t.Fatalf("导入前快照应保留 %d 份: %v", keepPreImport, pre)
+	}
+	// 快照内容就是当前数据，可以直接用于恢复
+	raw, _ := os.ReadFile(filepath.Join(s.BackupsDir(), daily[0]))
+	if d, err := ParseData(raw); err != nil || len(d.Groups) != len(s.Get().Groups) {
+		t.Fatalf("快照内容无效: %v", err)
+	}
+}
+
+func TestPatchAndMoveBookmarks(t *testing.T) {
+	d := Data{Groups: []Group{
+		{ID: "g1", Bookmarks: []Bookmark{{ID: "a"}, {ID: "b", StatusCheck: true}, {ID: "c"}}},
+		{ID: "g2", Bookmarks: []Bookmark{{ID: "x"}}},
+	}}
+	yes, no := true, false
+	if n := d.PatchBookmarks([]string{"a", "b", "nope"}, BookmarkPatch{Private: &yes, StatusCheck: &no}); n != 2 {
+		t.Fatalf("应修改 2 个，实际 %d", n)
+	}
+	if !d.Groups[0].Bookmarks[0].Private || d.Groups[0].Bookmarks[1].StatusCheck || d.Groups[0].Bookmarks[2].Private {
+		t.Fatalf("批量修改结果错误: %+v", d.Groups[0].Bookmarks)
+	}
+	// x 已在目标分组中不动；c、a 按页面顺序（a 在前）追加到末尾
+	n, err := d.MoveBookmarks([]string{"c", "x", "a"}, "g2")
+	if err != nil || n != 2 {
+		t.Fatalf("批量移动: %d %v", n, err)
+	}
+	var got []string
+	for _, b := range d.Groups[1].Bookmarks {
+		got = append(got, b.ID)
+	}
+	if len(d.Groups[0].Bookmarks) != 1 || d.Groups[0].Bookmarks[0].ID != "b" || len(got) != 3 || got[1] != "a" || got[2] != "c" {
+		t.Fatalf("批量移动结果错误: %+v %v", d.Groups[0].Bookmarks, got)
+	}
+	if _, err := d.MoveBookmarks([]string{"b"}, "nope"); err != ErrNotFound {
+		t.Fatal("目标分组不存在应返回 ErrNotFound")
 	}
 }
 

@@ -51,10 +51,38 @@ func TestTokenExpiry(t *testing.T) {
 	}
 }
 
+func TestSecureCookieDetection(t *testing.T) {
+	plain := httptest.NewRequest("GET", "http://192.168.1.2:3080/", nil)
+	viaTunnel := httptest.NewRequest("GET", "/", nil)
+	viaTunnel.Header.Set("X-Forwarded-Proto", "https")
+	chained := httptest.NewRequest("GET", "/", nil)
+	chained.Header.Set("X-Forwarded-Proto", "https, http")
+	cases := []struct {
+		secure, trust bool
+		r             *http.Request
+		want          bool
+	}{
+		{false, false, plain, false},
+		{false, false, viaTunnel, false}, // 不信任代理时不能根据请求头判断，否则可伪造
+		{false, true, plain, false},      // 局域网直接 HTTP 访问：不加 Secure，否则无法登录
+		{false, true, viaTunnel, true},   // 经过 HTTPS 隧道：自动加 Secure
+		{false, true, chained, true},
+		{true, false, plain, true}, // COOKIE_SECURE=true 时始终加
+	}
+	for i, c := range cases {
+		m := New("p", "k", 0, c.secure, c.trust)
+		rec := httptest.NewRecorder()
+		m.SetSession(rec, c.r)
+		if got := rec.Result().Cookies()[0].Secure; got != c.want {
+			t.Errorf("用例 %d: Secure=%v, want %v", i, got, c.want)
+		}
+	}
+}
+
 func TestCookieRoundTrip(t *testing.T) {
 	m := New("p", "k", 0, true, false)
 	rec := httptest.NewRecorder()
-	m.SetSession(rec)
+	m.SetSession(rec, httptest.NewRequest("GET", "/", nil))
 	c := rec.Result().Cookies()[0]
 	if !c.HttpOnly || !c.Secure || c.SameSite != http.SameSiteLaxMode {
 		t.Fatalf("Cookie 属性不正确: %+v", c)

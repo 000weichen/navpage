@@ -1,5 +1,6 @@
 import type { Bookmark, Group } from '../types'
 import { hostOf } from './network'
+import { pinyinVariants } from './pinyin'
 
 /**
  * 模糊匹配评分：连续子串得分最高，其次按子序列匹配（连续字符、词首加分）。
@@ -36,7 +37,22 @@ export interface SearchHit {
   score: number
 }
 
-/** 在所有分组的书签中搜索：标题权重最高，其次是域名和描述。 */
+const asciiOnly = /^[\x20-\x7e]+$/
+
+/** 文本及其拼音（全拼、首字母）中的最高分；只有输入是纯字母数字时才匹配拼音。 */
+export function textScore(query: string, text: string): number {
+  let best = fuzzyScore(query, text)
+  if (asciiOnly.test(query)) {
+    const q = query.replace(/\s+/g, '')
+    for (const v of pinyinVariants(text)) best = Math.max(best, fuzzyScore(q, v) * 0.9)
+  }
+  return best
+}
+
+/** 分组名的匹配分（支持拼音）。 */
+export const groupScore = textScore
+
+/** 在所有分组的书签中搜索：标题（含拼音）权重最高，其次是外网 / 内网域名和描述。 */
 export function searchBookmarks(groups: Group[], query: string, limit = 20): SearchHit[] {
   const q = query.trim()
   if (!q) return []
@@ -44,8 +60,9 @@ export function searchBookmarks(groups: Group[], query: string, limit = 20): Sea
   for (const group of groups) {
     for (const bookmark of group.bookmarks) {
       const scores = [
-        fuzzyScore(q, bookmark.title),
-        fuzzyScore(q, hostOf(bookmark.url || bookmark.internalUrl)) * 0.8,
+        textScore(q, bookmark.title),
+        fuzzyScore(q, hostOf(bookmark.url)) * 0.8,
+        fuzzyScore(q, hostOf(bookmark.internalUrl)) * 0.7,
         fuzzyScore(q, bookmark.description) * 0.6,
       ]
       const best = Math.max(...scores)

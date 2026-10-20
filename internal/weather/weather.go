@@ -78,8 +78,11 @@ func NewService() *Service {
 	c := &http.Client{Timeout: 10 * time.Second}
 	return &Service{
 		Providers: map[string]Provider{
-			"openmeteo": &OpenMeteo{Client: c, GeoBase: "https://geocoding-api.open-meteo.com", APIBase: "https://api.open-meteo.com"},
-			"qweather":  &QWeather{Client: c},
+			"openmeteo": &OpenMeteo{
+				Client: c, GeoBase: "https://geocoding-api.open-meteo.com", APIBase: "https://api.open-meteo.com",
+				ReverseBase: "https://nominatim.openstreetmap.org",
+			},
+			"qweather": &QWeather{Client: c},
 		},
 		ttl:    30 * time.Minute,
 		errTTL: 2 * time.Minute,

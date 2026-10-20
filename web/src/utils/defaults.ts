@@ -15,7 +15,7 @@ export function defaultSettings(): Settings {
     },
     search: { enabled: true, engine: 'bing', engines: [], newTab: true },
     widgets: {
-      clock: true, showSeconds: false, hour12: false, date: true, hitokoto: true,
+      clock: true, showSeconds: false, hour12: false, date: true, hitokoto: true, frequent: true, compact: false,
       weather: { enabled: false, provider: 'openmeteo', city: '北京', useCoords: false, lat: 0, lon: 0 },
     },
     layout: { sidebarCollapsed: false, maxWidth: 1200 },

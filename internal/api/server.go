@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log"
 	"mime"
@@ -19,6 +20,7 @@ import (
 	"navpage/internal/config"
 	"navpage/internal/dockerdisc"
 	"navpage/internal/icon"
+	"navpage/internal/notify"
 	"navpage/internal/scan"
 	"navpage/internal/status"
 	"navpage/internal/store"
@@ -59,6 +61,7 @@ func New(cfg *config.Config, st *store.Store, web fs.FS) *Server {
 		web:     web,
 	}
 	s.scanner = scan.New(s.icons)
+	s.status.OnChange = s.onStatusChange
 	if cfg.EnableDockerDiscovery {
 		s.docker = dockerdisc.New(cfg.DockerHost)
 	}
@@ -76,6 +79,31 @@ func (s *Server) Start(ctx context.Context) {
 	go s.status.Run(ctx, s.statusTargets)
 	go s.gcLoop(ctx)
 	go s.bingLoop(ctx)
+	go s.backupLoop(ctx)
+}
+
+// backupLoop 启动时以及每小时检查一次，保证每天有一份快照（当天已有则跳过）。
+func (s *Server) backupLoop(ctx context.Context) {
+	t := time.NewTimer(10 * time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			if _, err := s.store.DailySnapshot(time.Now()); err != nil {
+				log.Printf("写入每日快照失败: %v", err)
+			}
+			t.Reset(time.Hour)
+		}
+	}
+}
+
+// snapshotBeforeImport 导入会改动大量数据，先留一份快照；失败只记录日志，不阻止导入。
+func (s *Server) snapshotBeforeImport() {
+	if err := s.store.PreImportSnapshot(time.Now()); err != nil {
+		log.Printf("导入前快照失败: %v", err)
+	}
 }
 
 // bingLoop 启动时以及每天零点过后预先下载必应壁纸，避免当天第一个访问者等待下载。
@@ -118,6 +146,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("PUT /api/settings", a(s.handleUpdateSettings))
 	mux.HandleFunc("GET /api/secrets", a(s.handleGetSecrets))
 	mux.HandleFunc("PUT /api/secrets", a(s.handlePutSecrets))
+	mux.HandleFunc("POST /api/notify/test", a(s.handleNotifyTest))
 
 	mux.HandleFunc("POST /api/groups", a(s.handleCreateGroup))
 	mux.HandleFunc("PUT /api/groups/order", a(s.handleReorderGroups))
@@ -129,6 +158,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("PUT /api/bookmarks/{id}", a(s.handleUpdateBookmark))
 	mux.HandleFunc("DELETE /api/bookmarks/{id}", a(s.handleDeleteBookmark))
 	mux.HandleFunc("POST /api/bookmarks/delete", a(s.handleDeleteBookmarks))
+	mux.HandleFunc("POST /api/bookmarks/patch", a(s.handlePatchBookmarks))
+	mux.HandleFunc("POST /api/bookmarks/move", a(s.handleMoveBookmarks))
 	mux.HandleFunc("POST /api/bookmarks/{id}/move", a(s.handleMoveBookmark))
 
 	mux.HandleFunc("GET /api/meta", a(s.handleMeta))
@@ -319,10 +350,49 @@ func (s *Server) statusTargets() []status.Target {
 			if u == "" {
 				u = b.URL
 			}
-			ts = append(ts, status.Target{ID: b.ID, URL: u})
+			ts = append(ts, status.Target{ID: b.ID, URL: u, Title: b.Title})
 		}
 	}
 	return ts
+}
+
+// statusMessage 把一轮检测中的状态变化整理成一条通知。
+func statusMessage(changes []status.Change) notify.Message {
+	var down, up []string
+	for _, c := range changes {
+		if c.Online {
+			up = append(up, "✅ "+c.Title+" 已恢复")
+		} else {
+			line := "🔴 " + c.Title + " 离线"
+			if c.Error != "" {
+				line += "（" + c.Error + "）"
+			}
+			down = append(down, line)
+		}
+	}
+	var title string
+	switch {
+	case len(down) > 0 && len(up) > 0:
+		title = fmt.Sprintf("NavPage：%d 个服务离线，%d 个恢复", len(down), len(up))
+	case len(down) > 0:
+		title = fmt.Sprintf("NavPage：%d 个服务离线", len(down))
+	default:
+		title = fmt.Sprintf("NavPage：%d 个服务已恢复", len(up))
+	}
+	return notify.Message{Title: title, Text: strings.Join(append(down, up...), "\n")}
+}
+
+// onStatusChange 在线状态变化时发送通知（未配置通知地址时什么也不做）。
+func (s *Server) onStatusChange(changes []status.Change) {
+	hook := s.store.Secrets().NotifyURL
+	if hook == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	if err := notify.Send(ctx, hook, statusMessage(changes)); err != nil {
+		log.Printf("发送离线通知失败: %v", err)
+	}
 }
 
 // gcLoop 每天清理一次未被引用、且超过 24 小时的图标和上传文件。

@@ -94,17 +94,12 @@ async function save() {
   }
 }
 
-async function remove() {
+// 直接删除，提示里可以撤销
+function remove() {
   const b = editing.value
   if (!b) return
-  if (!(await ui.confirm(`确定删除书签「${b.title}」吗？`, { danger: true, confirmText: '删除' }))) return
-  try {
-    await store.deleteBookmark(b.id)
-    open.value = false
-    ui.toast('已删除', 'success')
-  } catch (e) {
-    serverError.value = errMsg(e)
-  }
+  open.value = false
+  store.removeBookmarks([b.id])
 }
 </script>
 

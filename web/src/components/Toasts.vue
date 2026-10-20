@@ -14,7 +14,15 @@ const ui = useUiStore()
           <Check v-else-if="t.type === 'success'" :size="16" />
           <Info v-else :size="16" />
           <span class="msg">{{ t.message }}</span>
-          <button type="button" aria-label="关闭提示" @click="ui.dismissToast(t.id)"><X :size="14" /></button>
+          <button
+            v-if="t.action"
+            type="button"
+            class="action"
+            @click="t.action.run(); ui.dismissToast(t.id)"
+          >
+            {{ t.action.label }}
+          </button>
+          <button type="button" class="close" aria-label="关闭提示" @click="ui.dismissToast(t.id)"><X :size="14" /></button>
         </div>
       </TransitionGroup>
     </div>
@@ -61,9 +69,21 @@ button {
   border: none;
   background: transparent;
   cursor: pointer;
-  opacity: 0.6;
   display: flex;
+}
+.close {
+  opacity: 0.6;
   padding: 2px;
+}
+.action {
+  padding: 3px 10px;
+  border-radius: 7px;
+  color: var(--primary);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.action:hover {
+  background: var(--hover-bg);
 }
 .toast-enter-active,
 .toast-leave-active {

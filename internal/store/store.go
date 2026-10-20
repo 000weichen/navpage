@@ -25,6 +25,8 @@ type Secrets struct {
 	SessionGen   int    `json:"sessionGen,omitempty"` // 每次“退出所有设备”加一
 	QWeatherKey  string `json:"qweatherKey,omitempty"`
 	QWeatherHost string `json:"qweatherHost,omitempty"`
+	// NotifyURL 离线通知的 Webhook 地址（通常带有令牌，所以和 Key 一样只保存在服务端）
+	NotifyURL string `json:"notifyUrl,omitempty"`
 }
 
 // Store 是线程安全的 JSON 文件存储。

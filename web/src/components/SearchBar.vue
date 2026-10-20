@@ -3,7 +3,10 @@ import { computed, ref, useId, watch } from 'vue'
 import { ChevronDown, Search } from 'lucide-vue-next'
 import { useAppStore } from '../stores/app'
 import { searchBookmarks, type SearchHit } from '../utils/fuzzy'
+import { readLocal, writeLocal } from '../utils/local'
 import { hostOf } from '../utils/network'
+import { loadPinyin, pinyinReady } from '../utils/pinyin'
+import { recordVisit } from '../utils/usage'
 import { looksLikeUrl } from '../utils/validate'
 import BookmarkIcon from './BookmarkIcon.vue'
 
@@ -18,8 +21,17 @@ const enginesOpen = ref(false)
 const listId = useId()
 
 const search = computed(() => store.settings.search)
-const engine = computed(() => search.value.engines.find((e) => e.id === search.value.engine) ?? search.value.engines[0])
-const hits = computed<SearchHit[]>(() => searchBookmarks(store.groups, query.value, 6))
+// 访客选择的引擎只记在本设备（管理员的选择会保存为所有人的默认引擎）
+const localEngine = ref(readLocal('np.engine'))
+const engine = computed(() => {
+  const list = search.value.engines
+  const id = !store.admin && localEngine.value ? localEngine.value : search.value.engine
+  return list.find((e) => e.id === id) ?? list.find((e) => e.id === search.value.engine) ?? list[0]
+})
+const hits = computed<SearchHit[]>(() => {
+  void pinyinReady.value // 拼音库加载完成后重新计算
+  return searchBookmarks(store.groups, query.value, 6)
+})
 const showList = computed(() => focused.value && hits.value.length > 0)
 
 watch(query, () => (active.value = -1))
@@ -30,6 +42,7 @@ function open(url: string, newTab: boolean) {
 }
 
 function openHit(h: SearchHit) {
+  recordVisit(h.bookmark.id)
   open(store.hrefOf(h.bookmark), h.bookmark.newTab)
   query.value = ''
 }
@@ -61,15 +74,20 @@ function onKeydown(e: KeyboardEvent) {
     // 空输入时按 Tab 切换搜索引擎
     e.preventDefault()
     const list = search.value.engines
-    const i = list.findIndex((x) => x.id === search.value.engine)
+    const i = list.findIndex((x) => x.id === engine.value?.id)
     selectEngine(list[(i + 1) % list.length].id)
   }
 }
 
-// 管理员切换会保存为默认引擎；访客切换只在当前页面生效（store 不会为访客保存设置）
+// 管理员切换会保存为默认引擎；访客切换记在本设备，刷新后仍然有效
 function selectEngine(id: string) {
   enginesOpen.value = false
-  search.value.engine = id
+  if (store.admin) {
+    search.value.engine = id
+  } else {
+    localEngine.value = id
+    writeLocal('np.engine', id)
+  }
 }
 
 function onBlur() {
@@ -115,7 +133,7 @@ defineExpose({ focus: () => input.value?.focus() })
         :aria-expanded="showList"
         :aria-controls="listId"
         :aria-activedescendant="active >= 0 ? `${listId}-${active}` : undefined"
-        @focus="focused = true"
+        @focus="focused = true; loadPinyin()"
         @blur="onBlur"
         @keydown="onKeydown"
       />

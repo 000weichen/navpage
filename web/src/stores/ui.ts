@@ -12,10 +12,16 @@ export interface MenuItem {
   action?: () => void
 }
 
+export interface ToastAction {
+  label: string
+  run: () => void
+}
+
 export interface Toast {
   id: number
   message: string
   type: 'info' | 'success' | 'error'
+  action?: ToastAction
 }
 
 export type SettingsTab = 'appearance' | 'background' | 'search' | 'widgets' | 'network' | 'data' | 'about'
@@ -49,16 +55,18 @@ export const useUiStore = defineStore('ui', () => {
 
   // 导入浏览器书签；groupId 非空时默认导入到该分组
   const importDialog = ref({ open: false, groupId: '' })
+  const healthOpen = ref(false)
 
   const anyModalOpen = computed(
-    () => loginOpen.value || settingsOpen.value || scanOpen.value || paletteOpen.value ||
+    () => loginOpen.value || settingsOpen.value || scanOpen.value || paletteOpen.value || healthOpen.value ||
       groupEditor.value.open || bookmarkEditor.value.open || confirmState.value.open || importDialog.value.open,
   )
 
-  function toast(message: string, type: Toast['type'] = 'info', timeout = 3200) {
+  function toast(message: string, type: Toast['type'] = 'info', timeout = 3200, action?: ToastAction) {
     const id = ++toastSeq
-    toasts.value.push({ id, message, type })
+    toasts.value.push({ id, message, type, action })
     setTimeout(() => dismissToast(id), timeout)
+    return id
   }
 
   function dismissToast(id: number) {
@@ -81,6 +89,12 @@ export const useUiStore = defineStore('ui', () => {
 
   function openMenu(e: MouseEvent, items: MenuItem[]) {
     menu.value = { open: true, x: e.clientX, y: e.clientY, items }
+  }
+
+  /** 在按钮下方打开菜单（键盘触发的点击没有鼠标坐标）。超出视口时由 ContextMenu 自动收回。 */
+  function openMenuAt(el: Element, items: MenuItem[]) {
+    const r = el.getBoundingClientRect()
+    menu.value = { open: true, x: r.left, y: r.bottom + 6, items }
   }
 
   function closeMenu() {
@@ -107,7 +121,8 @@ export const useUiStore = defineStore('ui', () => {
 
   return {
     loginOpen, settingsOpen, settingsTab, scanOpen, paletteOpen, drawerOpen, groupEditor, bookmarkEditor, importDialog,
-    menu, toasts, confirmState, anyModalOpen, toast, dismissToast, confirm, resolveConfirm, openMenu, closeMenu,
+    healthOpen, menu, toasts, confirmState, anyModalOpen, toast, dismissToast, confirm, resolveConfirm, openMenu,
+    openMenuAt, closeMenu,
     editBookmark, editGroup, openSettings, openImport,
   }
 })

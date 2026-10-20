@@ -100,20 +100,37 @@ func (m *Manager) Verify(tok string) bool {
 	return hmac.Equal([]byte(sig), []byte(m.sign(payload)))
 }
 
+// IsHTTPS 判断请求是否经由 HTTPS 到达：COOKIE_SECURE=true、直接 TLS，
+// 或开启 TRUST_PROXY 时反向代理（Cloudflare Tunnel、Nginx 等）传来 X-Forwarded-Proto: https。
+// 这样局域网 HTTP 访问可以正常登录，而经过 HTTPS 的会话 Cookie 仍然带 Secure 标志。
+func (m *Manager) IsHTTPS(r *http.Request) bool {
+	if m.secure || r.TLS != nil {
+		return true
+	}
+	if !m.trustProxy {
+		return false
+	}
+	proto := r.Header.Get("X-Forwarded-Proto")
+	if i := strings.IndexByte(proto, ','); i >= 0 {
+		proto = proto[:i] // 多层代理时取第一跳（客户端到最外层代理）
+	}
+	return strings.EqualFold(strings.TrimSpace(proto), "https")
+}
+
 // SetSession 写入会话 Cookie。
-func (m *Manager) SetSession(w http.ResponseWriter) {
+func (m *Manager) SetSession(w http.ResponseWriter, r *http.Request) {
 	tok, exp := m.Token()
 	http.SetCookie(w, &http.Cookie{
 		Name: CookieName, Value: tok, Path: "/", Expires: exp,
-		MaxAge: int(SessionTTL.Seconds()), HttpOnly: true, Secure: m.secure, SameSite: http.SameSiteLaxMode,
+		MaxAge: int(SessionTTL.Seconds()), HttpOnly: true, Secure: m.IsHTTPS(r), SameSite: http.SameSiteLaxMode,
 	})
 }
 
 // ClearSession 清除会话 Cookie。
-func (m *Manager) ClearSession(w http.ResponseWriter) {
+func (m *Manager) ClearSession(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{
 		Name: CookieName, Value: "", Path: "/", MaxAge: -1,
-		HttpOnly: true, Secure: m.secure, SameSite: http.SameSiteLaxMode,
+		HttpOnly: true, Secure: m.IsHTTPS(r), SameSite: http.SameSiteLaxMode,
 	})
 }
 

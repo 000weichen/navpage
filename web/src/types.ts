@@ -21,6 +21,9 @@ export interface Bookmark {
 
 export type BookmarkInput = Omit<Bookmark, 'id'>
 
+/** 批量修改的开关字段，未提供的字段不修改。 */
+export type BookmarkPatch = Partial<Pick<Bookmark, 'private' | 'statusCheck' | 'newTab'>>
+
 export interface Group {
   id: string
   name: string
@@ -106,6 +109,10 @@ export interface Widgets {
   date: boolean
   hitokoto: boolean
   weather: WeatherSettings
+  /** 在书签上方显示“最近常用” */
+  frequent: boolean
+  /** 紧凑模式：缩小时钟，书签更靠上 */
+  compact: boolean
 }
 
 export type NetworkMode = 'auto' | 'internal' | 'external'
@@ -170,6 +177,10 @@ export interface ScanResult {
   title: string
   service: string
   icon: string
+  /** 建议的书签名称（后端已过滤无意义标题） */
+  name: string
+  /** 服务类别（影音媒体、网络设备等），识别不了时为空 */
+  category: string
 }
 
 export interface ScanSnapshot {
@@ -217,4 +228,7 @@ export interface DockerContainer {
 export interface SecretsView {
   qweatherKeySet: boolean
   qweatherHost: string
+  /** 是否设置了离线通知地址（地址本身带令牌，不会返回给浏览器） */
+  notifySet: boolean
+  notifyHost: string
 }

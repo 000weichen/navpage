@@ -15,6 +15,37 @@ type OpenMeteo struct {
 	Client  *http.Client
 	GeoBase string
 	APIBase string
+	// ReverseBase 用坐标查地名的服务（OpenStreetMap Nominatim），为空时坐标模式显示“当前位置”
+	ReverseBase string
+}
+
+// reverseName 用坐标查询城市名，失败时返回空字符串（只影响显示的地名）。
+func (o *OpenMeteo) reverseName(ctx context.Context, lat, lon float64) string {
+	if o.ReverseBase == "" {
+		return ""
+	}
+	var v struct {
+		Name    string `json:"name"`
+		Address struct {
+			City    string `json:"city"`
+			Town    string `json:"town"`
+			County  string `json:"county"`
+			State   string `json:"state"`
+			Country string `json:"country"`
+		} `json:"address"`
+	}
+	u := fmt.Sprintf("%s/reverse?format=jsonv2&zoom=10&accept-language=zh-CN&lat=%.4f&lon=%.4f", o.ReverseBase, lat, lon)
+	// Nominatim 的使用规范要求带上能识别应用的 User-Agent
+	if err := getJSON(ctx, o.Client, u, map[string]string{"User-Agent": "NavPage/1.0 (self-hosted start page)"}, &v); err != nil {
+		return ""
+	}
+	a := v.Address
+	for _, s := range []string{a.City, a.Town, a.County, a.State, v.Name, a.Country} {
+		if s = strings.TrimSpace(s); s != "" {
+			return s
+		}
+	}
+	return ""
 }
 
 // wmo 把 WMO 天气代码转换为中文描述和图标类型。
@@ -81,6 +112,8 @@ func (o *OpenMeteo) Current(ctx context.Context, q Query, _ Credentials) (*Weath
 			return nil, fmt.Errorf("找不到城市：%s", q.City)
 		}
 		lat, lon, name = geo.Results[0].Latitude, geo.Results[0].Longitude, geo.Results[0].Name
+	} else {
+		name = o.reverseName(ctx, lat, lon)
 	}
 	if name == "" {
 		name = "当前位置"

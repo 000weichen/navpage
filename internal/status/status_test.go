@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -59,5 +60,58 @@ func TestOnlineOfflineTimeout(t *testing.T) {
 	c.CheckAll(context.Background(), []Target{{ID: "ok", URL: ok.URL}})
 	if len(c.Results()) != 1 {
 		t.Fatal("已删除的目标应被清除")
+	}
+}
+
+func TestChangeNotifications(t *testing.T) {
+	var up atomic.Bool
+	up.Store(true)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !up.Load() {
+			// 模拟服务挂掉：直接断开连接
+			hj, _ := w.(http.Hijacker)
+			conn, _, _ := hj.Hijack()
+			conn.Close()
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	c := New()
+	c.SetTimeout(500 * time.Millisecond)
+	var got [][]Change
+	c.OnChange = func(ch []Change) { got = append(got, ch) }
+	ts := []Target{{ID: "a", URL: srv.URL, Title: "服务 A"}}
+	run := func() { c.CheckAll(context.Background(), ts) }
+
+	run() // 在线，无变化
+	up.Store(false)
+	run() // 第一次失败：未达到阈值，不通知
+	if len(got) != 0 {
+		t.Fatalf("偶尔失败一次不应通知: %+v", got)
+	}
+	run() // 连续第二次失败：判定离线
+	if len(got) != 1 || got[0][0].Online || got[0][0].Title != "服务 A" {
+		t.Fatalf("应通知离线: %+v", got)
+	}
+	run() // 仍然离线：不重复通知
+	if len(got) != 1 {
+		t.Fatalf("离线期间不应重复通知: %+v", got)
+	}
+	up.Store(true)
+	run() // 恢复
+	if len(got) != 2 || !got[1][0].Online {
+		t.Fatalf("应通知恢复: %+v", got)
+	}
+
+	// 取消的检测（程序关闭）不应判定离线
+	up.Store(false)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	c.CheckAll(ctx, ts)
+	c.CheckAll(ctx, ts)
+	if len(got) != 2 {
+		t.Fatalf("取消的检测不应产生通知: %+v", got)
 	}
 }
