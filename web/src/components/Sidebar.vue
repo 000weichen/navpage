@@ -146,7 +146,7 @@ function onContextMenu(e: MouseEvent, g: Group) {
   flex-shrink: 0;
   height: calc(100% - 20px);
   margin: 10px 0 10px 10px;
-  border-radius: 18px;
+  border-radius: var(--radius-lg);
   background: var(--sidebar-bg);
   -webkit-backdrop-filter: var(--sidebar-filter);
   backdrop-filter: var(--sidebar-filter);
@@ -359,7 +359,7 @@ function onContextMenu(e: MouseEvent, g: Group) {
     bottom: 0;
     height: auto;
     margin: 0;
-    border-radius: 0 18px 18px 0;
+    border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
     width: min(280px, 82vw);
     /* 避开刘海和底部横条 */
     padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left);
@@ -370,7 +370,7 @@ function onContextMenu(e: MouseEvent, g: Group) {
   }
   .sidebar.open {
     transform: none;
-    box-shadow: 0 0 40px rgba(0, 0, 0, 0.35);
+    box-shadow: var(--elev-4);
   }
   /* 手机上侧边栏是盖在内容上的抽屉，始终用不透明面板：透明样式的白字和阴影在这里改回面板配色 */
   .sidebar.see-through {

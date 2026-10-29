@@ -112,11 +112,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   gap: 8px;
   max-width: calc(100vw - 24px);
   padding: 8px 8px 8px 16px;
-  border-radius: 14px;
+  border-radius: var(--radius);
   background: var(--panel-bg);
   color: var(--panel-fg);
   border: 0.5px solid var(--panel-border);
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--elev-3);
   -webkit-backdrop-filter: blur(24px) saturate(1.8);
   backdrop-filter: blur(24px) saturate(1.8);
   transform: translateX(-50%);

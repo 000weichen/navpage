@@ -126,8 +126,10 @@ func TestMigrateFillsDefaults(t *testing.T) {
 	if d.Settings.Theme.IconSize != DefaultSettings().Theme.IconSize || len(d.Settings.Search.Engines) == 0 {
 		t.Fatal("缺失字段应补默认值")
 	}
-	// 旧数据没有侧边栏字段：保持原来的毛玻璃悬浮样式
-	if d.Settings.Theme.SidebarStyle != "glass" || d.Settings.Theme.SidebarOpacity != 0.72 ||
+	// 旧数据没有侧边栏 / 预设字段时，补当前默认（清透冰蓝）
+	def := DefaultSettings().Theme
+	if d.Settings.Theme.Preset != "ice" || d.Settings.Theme.SidebarStyle != def.SidebarStyle ||
+		d.Settings.Theme.SidebarOpacity != def.SidebarOpacity ||
 		d.Settings.Theme.SidebarLayout != "floating" || d.Settings.Theme.SidebarAlign != "top" {
 		t.Fatalf("侧边栏默认值错误: %+v", d.Settings.Theme)
 	}
@@ -314,7 +316,7 @@ func TestSettingsNormalize(t *testing.T) {
 	s.Search.Engines = []Engine{{Name: "坏", URL: "javascript:%s"}, {ID: "ok", Name: "好", URL: "https://x.com/s/%s"}}
 	s.Search.Engine = "missing"
 	normalizeSettings(&s)
-	if s.Theme.Radius != 32 || s.Theme.Primary != "#3b82f6" || s.Background.URL != "" || s.Background.Upload != "" {
+	if s.Theme.Radius != 32 || s.Theme.Primary != DefaultSettings().Theme.Primary || s.Background.URL != "" || s.Background.Upload != "" {
 		t.Fatalf("设置未校正: %+v", s)
 	}
 	s.Theme.SidebarStyle, s.Theme.SidebarOpacity, s.Theme.SidebarLayout, s.Theme.SidebarAlign = "neon", 3, "left", "middle"

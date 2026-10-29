@@ -92,4 +92,12 @@ const tabs: { id: SettingsTab; label: string; icon: unknown }[] = [
   color: var(--panel-muted);
   text-align: center;
 }
+.panel :deep(.field),
+.panel :deep(.switch-row) {
+  margin-bottom: 12px;
+}
+.panel :deep(.field:last-child),
+.panel :deep(.switch-row:last-child) {
+  margin-bottom: 0;
+}
 </style>

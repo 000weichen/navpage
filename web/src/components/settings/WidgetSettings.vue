@@ -92,20 +92,20 @@ function locate() {
 
 <template>
   <div>
-    <h3 class="sec">布局</h3>
+    <h3 class="settings-sec">布局</h3>
     <Switch v-model="w.compact" label="紧凑模式" hint="缩小时钟、一言改为单行，书签在首屏露出更多" />
     <Switch v-model="w.frequent" label="显示最近常用" hint="根据每台设备自己的点击记录，在书签上方列出最常打开的" />
 
-    <h3 class="sec">时间</h3>
+    <h3 class="settings-sec">时间</h3>
     <Switch v-model="w.clock" label="显示时钟" />
     <Switch v-model="w.showSeconds" label="显示秒" hint="每秒跳动比较抢眼，一般不需要" :disabled="!w.clock" />
     <Switch v-model="w.hour12" label="12 小时制" :disabled="!w.clock" />
     <Switch v-model="w.date" label="显示日期" />
 
-    <h3 class="sec">一言</h3>
+    <h3 class="settings-sec">一言</h3>
     <Switch v-model="w.hitokoto" label="显示一言" hint="来自 hitokoto.cn，无法访问时使用内置语录" />
 
-    <h3 class="sec">天气</h3>
+    <h3 class="settings-sec">天气</h3>
     <Switch v-model="weather.enabled" label="显示天气" hint="由服务端代理请求并缓存 30 分钟" />
     <template v-if="weather.enabled">
       <div class="field">
@@ -164,15 +164,6 @@ function locate() {
 </template>
 
 <style scoped>
-.sec {
-  margin: 18px 0 10px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--panel-muted);
-}
-.sec:first-child {
-  margin-top: 0;
-}
 .qw {
   padding: 12px;
   border-radius: 12px;

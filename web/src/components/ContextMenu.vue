@@ -93,11 +93,11 @@ onBeforeUnmount(() => {
   max-height: 70vh;
   overflow-y: auto;
   padding: 6px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--panel-bg);
   color: var(--panel-fg);
   border: 1px solid var(--panel-border);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--elev-3);
   -webkit-backdrop-filter: blur(20px);
   backdrop-filter: blur(20px);
 }
