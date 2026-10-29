@@ -8,8 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 )
 
@@ -131,9 +133,46 @@ func migrate(raw []byte) (*Data, error) {
 		return nil, fmt.Errorf("JSON 解析失败: %w", err)
 	}
 	// 版本 0（无 version 字段）与 1 没有 tags 字段。缺失的 tags 在 Normalize 中补成空数组。
-	// 版本 2 起书签带 tags；更高版本的结构变更在这里按版本逐级迁移。
+	// 版本 2 起书签带 tags。版本低于 3 时，把仍停在旧默认值的两套预设不透明度调到当前默认。
+	// 已经是版本 3 的文件不再改，避免把用户事后调回旧数值的结果又覆盖掉。
+	if probe.Version < 3 {
+		migratePresetCardOpacity(&d.Settings.Theme)
+	}
 	d.Version = CurrentVersion
 	return d, nil
+}
+
+// cardOpacityEpsilon 判断「正好是旧默认值」。JSON 里的 0.68 经 float64 解析后可能有极小误差。
+const cardOpacityEpsilon = 1e-6
+
+func almostEqual(a, b float64) bool {
+	return math.Abs(a-b) < cardOpacityEpsilon
+}
+
+// migratePresetCardOpacity 只改两套预设上仍等于旧默认的卡片不透明度。
+// preset 存在 settings.theme.preset，取值是 id（ice / ink），不是界面上的中文名。
+// 主题只保存在 data.json，本机 localStorage 不存 cardOpacity。
+func migratePresetCardOpacity(t *Theme) {
+	switch strings.TrimSpace(t.Preset) {
+	case "ice": // 清透冰蓝，旧默认 0.68
+		if almostEqual(t.CardOpacity, 0.68) {
+			t.CardOpacity = 0.76
+		}
+	case "ink": // 夜深墨青，旧默认 0.5
+		if almostEqual(t.CardOpacity, 0.5) {
+			t.CardOpacity = 0.72
+		}
+	}
+}
+
+func sourceVersion(raw []byte) int {
+	var probe struct {
+		Version int `json:"version"`
+	}
+	if err := json.Unmarshal(raw, &probe); err != nil {
+		return 0
+	}
+	return probe.Version
 }
 
 func readData(path string) (*Data, []byte, error) {
@@ -154,6 +193,11 @@ func (s *Store) loadData() error {
 	d, raw, err := readData(mainPath)
 	if err == nil {
 		s.data, s.last = d, raw
+		// 低于当前版本时立刻写回。persist 会先把原文（s.last）写入 .bak，再原子替换 data.json。
+		// 版本已是当前值时不重写，手调过的不透明度也不会被再次迁移。
+		if sourceVersion(raw) < CurrentVersion {
+			return s.persist(d)
+		}
 		return nil
 	}
 	if errors.Is(err, os.ErrNotExist) {

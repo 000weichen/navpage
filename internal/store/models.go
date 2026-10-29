@@ -2,7 +2,9 @@
 package store
 
 // CurrentVersion 是当前数据文件格式版本。
-const CurrentVersion = 2
+// 2 起书签带 tags。3 起：版本低于 3 时，仍停在旧默认不透明度的清透冰蓝（preset ice、0.68）
+// 和夜深墨青（preset ink、0.5）分别调到 0.76 和 0.72。其余数值、其余预设，以及已经是版本 3 的数据不动。
+const CurrentVersion = 3
 
 // Data 是 data.json 的完整结构。
 type Data struct {

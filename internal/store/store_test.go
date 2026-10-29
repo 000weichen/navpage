@@ -3,6 +3,7 @@ package store
 import (
 	"bytes"
 	"encoding/json"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -398,6 +399,125 @@ func TestValidateTags(t *testing.T) {
 	empty := Bookmark{URL: "https://a.example.com"}
 	if err := ValidateBookmark(&empty); err != nil || empty.Tags == nil || len(empty.Tags) != 0 {
 		t.Fatalf("未提供标签应为空数组: err=%v tags=%#v", err, empty.Tags)
+	}
+}
+
+func TestMigratePresetCardOpacity(t *testing.T) {
+	// ParseData 也是 JSON 导入的入口，旧备份和启动时走同一段迁移。
+	cases := []struct {
+		name    string
+		version int
+		preset  string
+		opacity float64
+		want    float64
+	}{
+		{"ice 0.68 to 0.76", 2, "ice", 0.68, 0.76},
+		{"ink 0.5 to 0.72", 2, "ink", 0.5, 0.72},
+		{"ink 0.6 unchanged", 2, "ink", 0.6, 0.6},
+		{"other preset unchanged", 2, "forest", 0.5, 0.5},
+		{"v3 not remigrated", 3, "ice", 0.68, 0.68},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			raw, err := json.Marshal(map[string]any{
+				"version": tc.version,
+				"settings": map[string]any{
+					"theme": map[string]any{"preset": tc.preset, "cardOpacity": tc.opacity},
+				},
+				"groups": []any{},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			d, err := ParseData(raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if d.Version != CurrentVersion {
+				t.Fatalf("版本应为 %d，得到 %d", CurrentVersion, d.Version)
+			}
+			if d.Settings.Theme.Preset != tc.preset {
+				t.Fatalf("预设应保持 %s，得到 %s", tc.preset, d.Settings.Theme.Preset)
+			}
+			if math.Abs(d.Settings.Theme.CardOpacity-tc.want) > 1e-9 {
+				t.Fatalf("cardOpacity 应为 %v，得到 %v", tc.want, d.Settings.Theme.CardOpacity)
+			}
+		})
+	}
+}
+
+func TestCardOpacityMigrationPersistedWithBackup(t *testing.T) {
+	dir := t.TempDir()
+	raw := []byte(`{"version":2,"settings":{"theme":{"preset":"ink","cardOpacity":0.5}},"groups":[]}`)
+	main := filepath.Join(dir, dataFile)
+	if err := os.WriteFile(main, raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Get().Settings.Theme.CardOpacity; math.Abs(got-0.72) > 1e-9 || s.Get().Version != CurrentVersion {
+		t.Fatalf("启动后应升到版本 %d 且不透明度为 0.72，得到 version=%d opacity=%v", CurrentVersion, s.Get().Version, got)
+	}
+	bak, err := os.ReadFile(filepath.Join(dir, backupFile))
+	if err != nil {
+		t.Fatal("应把迁移前的文件写入备份:", err)
+	}
+	if !bytes.Equal(bak, raw) {
+		t.Fatalf("备份应是迁移前原文:\n%s", bak)
+	}
+	disk, err := os.ReadFile(main)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved Data
+	if err := json.Unmarshal(disk, &saved); err != nil {
+		t.Fatal(err)
+	}
+	if saved.Version != CurrentVersion || math.Abs(saved.Settings.Theme.CardOpacity-0.72) > 1e-9 {
+		t.Fatalf("磁盘未写回迁移结果: version=%d opacity=%v", saved.Version, saved.Settings.Theme.CardOpacity)
+	}
+
+	s2, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if math.Abs(s2.Get().Settings.Theme.CardOpacity-0.72) > 1e-9 {
+		t.Fatalf("再次打开不应改不透明度: %v", s2.Get().Settings.Theme.CardOpacity)
+	}
+	bak2, err := os.ReadFile(filepath.Join(dir, backupFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(bak2, raw) {
+		t.Fatal("没有新的写入时，备份应保持迁移前原文")
+	}
+}
+
+func TestCurrentVersionFileNotRewritten(t *testing.T) {
+	dir := t.TempDir()
+	raw := []byte(`{"version":3,"settings":{"theme":{"preset":"ice","cardOpacity":0.68}},"groups":[]}`)
+	main := filepath.Join(dir, dataFile)
+	if err := os.WriteFile(main, raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if math.Abs(s.Get().Settings.Theme.CardOpacity-0.68) > 1e-9 || s.Get().Settings.Theme.Preset != "ice" {
+		t.Fatalf("版本 3 的 0.68 应保持: %+v", s.Get().Settings.Theme)
+	}
+	disk, err := os.ReadFile(main)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(disk, raw) {
+		t.Fatalf("版本 3 的文件不应被重写:\n%s", disk)
+	}
+	if _, err := os.Stat(filepath.Join(dir, backupFile)); !os.IsNotExist(err) {
+		t.Fatal("版本 3 的文件不应生成备份")
 	}
 }
 
