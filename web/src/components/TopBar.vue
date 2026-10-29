@@ -98,6 +98,18 @@ function openMore(e: MouseEvent) {
   gap: 8px;
   padding: 14px 20px;
 }
+/* 滚动时内容从按钮下方经过：向下渐隐的模糊，桌面和手机都用 */
+.topbar::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -14px;
+  z-index: -1;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  -webkit-mask-image: linear-gradient(#000 60%, transparent);
+  mask-image: linear-gradient(#000 60%, transparent);
+  pointer-events: none;
+}
 .spacer {
   flex: 1;
 }
@@ -116,18 +128,6 @@ function openMore(e: MouseEvent) {
   /* 全面屏手机：避开刘海和圆角（index.html 设置了 viewport-fit=cover） */
   .topbar {
     padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left));
-  }
-  /* 手机上滚动时卡片会从按钮下方经过：加一层向下渐隐的模糊，按钮保持清晰 */
-  .topbar::before {
-    content: '';
-    position: absolute;
-    inset: 0 0 -14px;
-    z-index: -1;
-    -webkit-backdrop-filter: blur(14px);
-    backdrop-filter: blur(14px);
-    -webkit-mask-image: linear-gradient(#000 60%, transparent);
-    mask-image: linear-gradient(#000 60%, transparent);
-    pointer-events: none;
   }
   .txt,
   .kbd {

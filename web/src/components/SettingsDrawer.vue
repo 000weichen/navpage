@@ -57,17 +57,23 @@ const tabs: { id: SettingsTab; label: string; icon: unknown }[] = [
 <style scoped>
 .tabs {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 4px;
   margin-bottom: 16px;
   position: sticky;
   top: -6px;
   z-index: 1;
   padding: 6px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
   background: var(--panel-bg);
+}
+.tabs::-webkit-scrollbar {
+  display: none;
 }
 .tabs button {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 5px;
   height: 32px;

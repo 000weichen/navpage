@@ -25,7 +25,7 @@ func DefaultSettings() Settings {
 		Theme: Theme{
 			// 与前端 presets 中的「清透冰蓝」一致，作为空数据 / 首次启动的默认外观
 			Mode: "auto", Preset: "ice", Primary: "#0369a1", CardStyle: "glass",
-			CardOpacity: 0.68, Radius: 16, IconSize: 44, Columns: 0, TextColor: "",
+			CardOpacity: 0.76, Radius: 16, IconSize: 44, Columns: 0, TextColor: "",
 			CardLayout: "row", ShowDesc: true,
 			SidebarStyle: "glass", SidebarOpacity: 0.78, SidebarLayout: "floating", SidebarAlign: "top",
 		},

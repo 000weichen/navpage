@@ -3,12 +3,13 @@
   --primary-rgb: 59, 130, 246;
   --on-primary: #fff;
   --fg: #1d1d1f;
-  --fg-muted: rgba(60, 60, 67, 0.6);
+  --fg-muted: rgba(60, 60, 67, 0.85);
   --bg-text: #fff;
   --card-bg: rgba(255, 255, 255, 0.55);
   --card-hover: rgba(255, 255, 255, 0.7);
-  --card-border: rgba(0, 0, 0, 0.06);
-  --card-blur: 24px;
+  --card-border: rgba(255, 255, 255, 0.55);
+  --card-blur: 20px;
+  --card-inset: inset 0 1px 0 rgba(255, 255, 255, 0.5);
   --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 16px rgba(0, 0, 0, 0.07);
   --card-shadow-hover: 0 2px 4px rgba(0, 0, 0, 0.05), 0 14px 32px rgba(0, 0, 0, 0.12);
   --elev-1: 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 16px rgba(0, 0, 0, 0.07);
@@ -22,11 +23,17 @@
   --sidebar-active-bg: rgba(0, 0, 0, 0.08);
   --sidebar-fg: #1d1d1f;
   --sidebar-muted: rgba(60, 60, 67, 0.6);
-  --sidebar-tertiary: rgba(60, 60, 67, 0.3);
+  --sidebar-tertiary: rgba(60, 60, 67, 0.6);
+  --sidebar-icon: #0369a1;
   --sidebar-filter: blur(40px) saturate(1.8);
   --sidebar-shadow: var(--elev-3);
   --sidebar-text-shadow: none;
-  --card-filter: blur(24px) saturate(1.8);
+  --card-filter: blur(20px) saturate(1.25);
+  --glass-filter: blur(20px) saturate(1.4);
+  --chip-filter: blur(12px);
+  --tag-fg: #0c4a6e;
+  --offline-badge-bg: #ff3b30;
+  --offline-badge-fg: #fff;
   --panel-bg: rgba(255, 255, 255, 0.97);
   --panel-fg: #1e293b;
   --panel-muted: #475569;
@@ -237,8 +244,8 @@ select.input {
 
 .glass {
   background: var(--card-bg);
-  -webkit-backdrop-filter: blur(var(--card-blur)) saturate(1.4);
-  backdrop-filter: blur(var(--card-blur)) saturate(1.4);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
   border: 1px solid var(--card-border);
   box-shadow: var(--card-shadow);
 }
@@ -255,8 +262,8 @@ select.input {
   border-radius: var(--radius-sm);
   border: 1px solid rgba(255, 255, 255, 0.18);
   background: rgba(255, 255, 255, 0.14);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: var(--chip-filter);
+  backdrop-filter: var(--chip-filter);
   color: var(--bg-text);
   text-shadow: var(--bg-text-shadow);
   cursor: pointer;
@@ -343,7 +350,6 @@ section:not(:first-child) > .settings-sec:first-child {
   background: var(--status-online);
 }
 .status-dot.off {
-  position: relative;
   background: var(--status-offline);
 }
 .status-dot.off::after {

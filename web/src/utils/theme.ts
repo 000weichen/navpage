@@ -15,7 +15,7 @@ export const presets: Preset[] = [
     name: '清透冰蓝',
     note: '推荐必应每日壁纸或淡蓝渐变，模糊保持较低，毛玻璃会更透。',
     theme: {
-      mode: 'auto', primary: '#0369a1', cardStyle: 'glass', cardOpacity: 0.68, radius: 16, iconSize: 44,
+      mode: 'auto', primary: '#0369a1', cardStyle: 'glass', cardOpacity: 0.76, radius: 16, iconSize: 44,
       cardLayout: 'row', showDesc: true, textColor: '',
       sidebarStyle: 'glass', sidebarOpacity: 0.78, sidebarLayout: 'floating', sidebarAlign: 'top',
     },
@@ -25,7 +25,7 @@ export const presets: Preset[] = [
     name: '夜深墨青',
     note: '推荐深色壁纸，或墨青到近黑的渐变；遮罩可略高，避免亮色背景冲淡卡片。',
     theme: {
-      mode: 'dark', primary: '#0f766e', cardStyle: 'glass', cardOpacity: 0.5, radius: 18, iconSize: 44,
+      mode: 'dark', primary: '#0f766e', cardStyle: 'glass', cardOpacity: 0.64, radius: 18, iconSize: 44,
       cardLayout: 'row', showDesc: true, textColor: '',
       sidebarStyle: 'glass', sidebarOpacity: 0.62, sidebarLayout: 'floating', sidebarAlign: 'top',
     },
@@ -80,6 +80,35 @@ export function contrastRatio(fg: string, bg: string): number {
   return (hi + 0.05) / (lo + 0.05)
 }
 
+/**
+ * 深色侧栏上的图标色。冰蓝、墨青用指定的提亮色，其余预设按同样的明度抬高，
+ * 避免深色主色贴在深色侧栏上看不清。
+ */
+const brightSidebarIcon: Record<string, string> = {
+  '#0369a1': '#7dd3fc',
+  '#0f766e': '#2dd4bf',
+  '#007aff': '#64d2ff',
+  '#3b82f6': '#93c5fd',
+  '#8b5cf6': '#c4b5fd',
+  '#0f172a': '#94a3b8',
+  '#f59e0b': '#fbbf24',
+  '#10b981': '#34d399',
+  '#ec4899': '#f472b6',
+}
+
+function brightenPrimary(hex: string): string {
+  const known = brightSidebarIcon[hex.trim().toLowerCase()]
+  if (known) return known
+  const rgb = hexToRgb(hex)
+  if (!rgb) return hex
+  let cur: [number, number, number] = rgb
+  for (let i = 0; i < 6; i++) {
+    if (relLuminance(cur) >= 0.36) break
+    cur = cur.map((c) => Math.min(255, Math.round(c + (255 - c) * 0.35))) as [number, number, number]
+  }
+  return '#' + cur.map((c) => c.toString(16).padStart(2, '0')).join('')
+}
+
 /** 阴影阶梯：1 卡片静止，2 卡片悬停，3 浮层（侧栏、菜单、提示），4 模态。 */
 function elevation(dark: boolean): Record<string, string> {
   if (dark) {
@@ -101,7 +130,7 @@ function elevation(dark: boolean): Record<string, string> {
 /** 把主题配置转换为 CSS 变量。 */
 export function themeVars(t: Theme, dark: boolean): Record<string, string> {
   const primary = hexToRgb(t.primary) ?? [59, 130, 246]
-  const base = dark ? '24, 24, 30' : '255, 255, 255'
+  const base = dark ? '14, 22, 24' : '255, 255, 255'
   const bgText = t.textColor || '#ffffff'
   const opacity = Math.min(1, Math.max(0, t.cardOpacity))
   const transparent = t.cardStyle === 'transparent'
@@ -111,7 +140,7 @@ export function themeVars(t: Theme, dark: boolean): Record<string, string> {
 
   // 配色参考 Apple 系统色：label #1d1d1f，细描边 + 统一阴影阶梯
   let cardBg = `rgba(${base}, ${opacity})`
-  let cardBorder = dark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(0, 0, 0, 0.06)'
+  let cardBorder = dark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(255, 255, 255, 0.55)'
   let cardHover = `rgba(${base}, ${Math.min(1, opacity + 0.12)})`
   let shadow = elev['--elev-1']
   let shadowHover = elev['--elev-2']
@@ -126,7 +155,7 @@ export function themeVars(t: Theme, dark: boolean): Record<string, string> {
     shadowHover = 'none'
   }
   const fg = transparent ? bgText : dark ? '#f5f5f7' : '#1d1d1f'
-  const mutedAlpha = faint ? 0.82 : 0.72
+  const mutedAlpha = faint ? 0.92 : 0.85
   const fgMuted = transparent
     ? 'color-mix(in srgb, ' + bgText + ' 78%, transparent)'
     : dark
@@ -148,7 +177,12 @@ export function themeVars(t: Theme, dark: boolean): Record<string, string> {
     '--card-bg': cardBg,
     '--card-hover': cardHover,
     '--card-border': cardBorder,
-    '--card-blur': t.cardStyle === 'glass' ? '24px' : '0px',
+    '--card-blur': t.cardStyle === 'glass' ? '20px' : '0px',
+    '--card-inset': transparent
+      ? 'none'
+      : dark
+        ? 'inset 0 1px 0 rgba(255, 255, 255, 0.06)'
+        : 'inset 0 1px 0 rgba(255, 255, 255, 0.5)',
     '--card-shadow': shadow,
     '--card-shadow-hover': shadowHover,
     '--card-text-shadow': transparent
@@ -157,7 +191,13 @@ export function themeVars(t: Theme, dark: boolean): Record<string, string> {
         ? '0 1px 2px rgba(0, 0, 0, 0.35)'
         : 'none',
     // 透明 / 实色卡片不加背景滤镜：否则 saturate 会把背后的壁纸“染”出色块
-    '--card-filter': t.cardStyle === 'glass' ? 'blur(24px) saturate(1.8)' : 'none',
+    // 两档磨砂：卡片 blur(20) saturate(1.25)；.glass 同模糊、饱和 1.4；顶栏按钮只有 blur(12)
+    '--card-filter': t.cardStyle === 'glass' ? 'blur(20px) saturate(1.25)' : 'none',
+    '--glass-filter': t.cardStyle === 'glass' ? 'blur(20px) saturate(1.4)' : 'none',
+    '--chip-filter': 'blur(12px)',
+    '--tag-fg': dark ? '#e0f2fe' : '#0c4a6e',
+    '--offline-badge-bg': dark ? 'rgba(255, 59, 48, 0.2)' : '#ff3b30',
+    '--offline-badge-fg': dark ? '#ffb4ae' : '#ffffff',
     ...sidebarVars(t, dark, bgText),
     '--panel-bg': dark ? 'rgba(28, 28, 34, 0.96)' : 'rgba(255, 255, 255, 0.97)',
     '--panel-fg': dark ? '#f4f4f5' : '#1e293b',
@@ -188,7 +228,7 @@ export function sidebarSeeThrough(t: Theme): boolean {
 }
 
 /**
- * 侧边栏的 CSS 变量。毛玻璃 / 实色默认参考 macOS Finder 的 vibrancy 材质，选中行为中性灰；
+ * 侧边栏的 CSS 变量。毛玻璃 / 实色默认参考 macOS Finder 的 vibrancy 材质；
  * 透明（或很低的不透明度）时文字跟随背景文字颜色并加阴影，悬停 / 选中改用半透明白色。
  */
 function sidebarVars(t: Theme, dark: boolean, bgText: string): Record<string, string> {
@@ -209,6 +249,7 @@ function sidebarVars(t: Theme, dark: boolean, bgText: string): Record<string, st
       '--sidebar-fg': bgText,
       '--sidebar-muted': mix(80),
       '--sidebar-tertiary': mix(60),
+      '--sidebar-icon': dark ? brightenPrimary(t.primary) : t.primary,
       '--sidebar-text-shadow': '0 1px 3px rgba(0, 0, 0, 0.5)',
     }
   }
@@ -224,7 +265,8 @@ function sidebarVars(t: Theme, dark: boolean, bgText: string): Record<string, st
     '--sidebar-active-bg': dark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)',
     '--sidebar-fg': dark ? '#f5f5f7' : '#1d1d1f',
     '--sidebar-muted': dark ? 'rgba(235, 235, 245, 0.72)' : 'rgba(60, 60, 67, 0.72)',
-    '--sidebar-tertiary': dark ? 'rgba(235, 235, 245, 0.3)' : 'rgba(60, 60, 67, 0.3)',
+    '--sidebar-tertiary': dark ? 'rgba(235, 235, 245, 0.5)' : 'rgba(60, 60, 67, 0.6)',
+    '--sidebar-icon': dark ? brightenPrimary(t.primary) : t.primary,
     '--sidebar-text-shadow': 'none',
   }
 }

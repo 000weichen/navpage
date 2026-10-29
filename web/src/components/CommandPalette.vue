@@ -129,7 +129,7 @@ function onKeydown(e: KeyboardEvent) {
             @click="run(it)"
           >
             <template v-if="it.kind === 'bookmark'">
-              <BookmarkIcon :icon="it.bookmark.icon" :title="it.bookmark.title" :size="26" />
+              <span class="fav"><BookmarkIcon :icon="it.bookmark.icon" :title="it.bookmark.title" :size="26" /></span>
               <span class="t">{{ it.bookmark.title }}</span>
               <span class="u">{{ hostOf(store.hrefOf(it.bookmark)) }}</span>
               <span class="g">{{ it.group.name }}</span>
@@ -177,6 +177,7 @@ function onKeydown(e: KeyboardEvent) {
   overflow: hidden;
 }
 .q {
+  flex-shrink: 0;
   height: 54px;
   padding: 0 20px;
   border: none;
@@ -190,6 +191,29 @@ function onKeydown(e: KeyboardEvent) {
   margin: 0;
   padding: 6px;
   overflow-y: auto;
+  min-height: 0;
+}
+.fav {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: #fff;
+  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+}
+.fav :deep(.bicon) {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: transparent;
+}
+.fav :deep(img) {
+  width: 66%;
+  height: 66%;
 }
 .list li {
   display: flex;
@@ -236,6 +260,7 @@ function onKeydown(e: KeyboardEvent) {
 }
 .foot {
   display: flex;
+  flex-shrink: 0;
   gap: 16px;
   padding: 8px 16px;
   border-top: 1px solid var(--panel-border);

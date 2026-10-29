@@ -83,6 +83,8 @@ describe('theme', () => {
     expect(presets.find((p) => p.id === 'ink')?.note).toMatch(/深色/)
     expect(defaultSettings().theme.preset).toBe('ice')
     expect(defaultSettings().theme.primary).toBe('#0369a1')
+    expect(defaultSettings().theme.cardOpacity).toBe(0.76)
+    expect(presets.find((p) => p.id === 'ink')?.theme.cardOpacity).toBe(0.64)
     expect(defaultSettings().theme.sidebarOpacity).toBe(0.78)
     for (const id of ['ice', 'ink']) {
       const theme = presets.find((p) => p.id === id)!.theme
@@ -97,7 +99,11 @@ describe('theme', () => {
     expect(v['--icon-size']).toBe('50px')
     expect(v['--grid-cols']).toContain('auto-fill')
     expect(v['--card-bg']).toBe(`rgba(255, 255, 255, ${t.cardOpacity})`)
-    expect(v['--card-blur']).toBe('24px')
+    expect(v['--card-blur']).toBe('20px')
+    expect(v['--card-border']).toBe('rgba(255, 255, 255, 0.55)')
+    expect(v['--card-inset']).toContain('rgba(255, 255, 255, 0.5)')
+    expect(v['--fg-muted']).toContain('0.85')
+    expect(v['--tag-fg']).toBe('#0c4a6e')
 
     const cols = themeVars({ ...t, columns: 4 }, true)
     // 固定列数也会在窄屏自动换行，每列不小于卡片最小宽度
@@ -105,7 +111,10 @@ describe('theme', () => {
       `repeat(auto-fill, minmax(max(${t.iconSize + 110}px, calc((100% - 3 * var(--grid-gap)) / 4 - 0.1px)), 1fr))`,
     )
     expect(themeVars({ ...t, columns: 0, cardLayout: 'tile', iconSize: 60 }, false)['--grid-cols']).toContain('/ 4 - 0.1px')
-    expect(cols['--card-bg']).toContain('24, 24, 30')
+    expect(cols['--card-bg']).toContain('14, 22, 24')
+    expect(cols['--card-inset']).toContain('0.06')
+    expect(cols['--tag-fg']).toBe('#e0f2fe')
+    expect(cols['--offline-badge-fg']).toBe('#ffb4ae')
 
     const tr = themeVars({ ...t, cardStyle: 'transparent', textColor: '#ffcc00' }, false)
     expect(tr['--card-bg']).toBe('transparent')
@@ -113,7 +122,10 @@ describe('theme', () => {
     expect(themeVars({ ...t, cardStyle: 'solid' }, false)['--card-blur']).toBe('0px')
     // 透明卡片不加背景滤镜，否则壁纸会被“染色”
     expect(tr['--card-filter']).toBe('none')
-    expect(v['--card-filter']).toContain('blur(24px)')
+    expect(tr['--glass-filter']).toBe('none')
+    expect(v['--card-filter']).toBe('blur(20px) saturate(1.25)')
+    expect(v['--glass-filter']).toBe('blur(20px) saturate(1.4)')
+    expect(v['--chip-filter']).toBe('blur(12px)')
     expect(v['--icon-radius']).toBe('14px')
     expect(v['--radius-lg']).toBe('22px')
   })
@@ -131,6 +143,14 @@ describe('theme', () => {
     expect(glass['--radius-lg']).toBe('18px')
     expect(glass['--sidebar-filter']).toContain('blur(40px)')
     expect(glass['--sidebar-fg']).toBe('#1d1d1f')
+    expect(glass['--sidebar-tertiary']).toBe('rgba(60, 60, 67, 0.6)')
+    expect(glass['--sidebar-icon']).toBe('#0369a1')
+    const darkIce = themeVars(t, true)
+    expect(darkIce['--sidebar-tertiary']).toBe('rgba(235, 235, 245, 0.5)')
+    expect(darkIce['--sidebar-icon']).toBe('#7dd3fc')
+    const ink = presets.find((p) => p.id === 'ink')!.theme
+    expect(themeVars({ ...t, ...ink, preset: 'ink' }, true)['--sidebar-icon']).toBe('#2dd4bf')
+    expect(themeVars({ ...t, preset: 'apple', primary: '#007aff' }, true)['--sidebar-icon']).toBe('#64d2ff')
 
     // 透明：无背景、无滤镜、无阴影，文字跟随背景文字颜色
     const tr = themeVars({ ...t, sidebarStyle: 'transparent', textColor: '#ffcc00' }, false)

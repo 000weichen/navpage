@@ -33,14 +33,14 @@ onMounted(load)
 .hito {
   display: block;
   max-width: 680px;
-  margin: 0 auto 28px;
+  margin: 0 auto 20px;
   padding: 4px 10px;
   border: none;
   border-radius: 8px;
   background: transparent;
   color: var(--bg-text);
   text-shadow: var(--bg-text-shadow);
-  font-size: 14px;
+  font-size: 15px;
   text-align: center;
   cursor: pointer;
   opacity: 0.9;

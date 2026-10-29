@@ -140,8 +140,9 @@ function toggleGroup() {
   gap: 8px;
   min-width: 0;
   margin: 0 0 14px;
-  font-size: 18px;
-  font-weight: 600;
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
   color: var(--bg-text);
   text-shadow: var(--bg-text-shadow);
 }
@@ -153,19 +154,23 @@ function toggleGroup() {
 }
 .count {
   flex-shrink: 0;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
   font-size: 12px;
-  font-weight: 400;
+  font-weight: 500;
+  line-height: 20px;
   white-space: nowrap;
-  opacity: 0.7;
 }
 .offline-count {
   flex-shrink: 0;
   padding: 1px 8px;
   border-radius: 999px;
-  background: var(--status-offline);
-  color: #fff;
-  font-size: 11px;
-  font-weight: 500;
+  background: var(--offline-badge-bg);
+  color: var(--offline-badge-fg);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
   white-space: nowrap;
   text-shadow: none;
   cursor: help;

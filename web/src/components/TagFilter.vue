@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { X } from 'lucide-vue-next'
 import { useAppStore } from '../stores/app'
 import { collectTags } from '../utils/tags'
 
 const store = useAppStore()
+const expanded = ref(false)
+/** 默认只露出用量最高的 8 个，其余收进 +N。 */
+const limit = 8
+const hint = '可多选，显示包含任一标签的书签，并与搜索结果叠加'
 
 const tags = computed(() => {
   const all = collectTags(store.groups)
@@ -14,12 +18,22 @@ const tags = computed(() => {
   }
   return all
 })
+
+const visible = computed(() => {
+  if (expanded.value || tags.value.length <= limit) return tags.value
+  const head = tags.value.slice(0, limit)
+  const shown = new Set(head.map((item) => item.tag))
+  const selected = tags.value.filter((item) => store.tagFilter.includes(item.tag) && !shown.has(item.tag))
+  return [...head, ...selected]
+})
+
+const hiddenCount = computed(() => Math.max(0, tags.value.length - visible.value.length))
 </script>
 
 <template>
-  <div v-if="tags.length" class="tagbar" role="group" aria-label="按标签筛选">
+  <div v-if="tags.length" class="tagbar" role="group" aria-label="按标签筛选" :title="hint">
     <button
-      v-for="item in tags"
+      v-for="item in visible"
       :key="item.tag"
       type="button"
       class="tag"
@@ -30,10 +44,15 @@ const tags = computed(() => {
       {{ item.tag }}
       <span class="n">{{ item.count }}</span>
     </button>
+    <button v-if="hiddenCount" type="button" class="tag more" :aria-expanded="false" @click="expanded = true">
+      +{{ hiddenCount }}
+    </button>
+    <button v-else-if="expanded && tags.length > limit" type="button" class="tag more" :aria-expanded="true" @click="expanded = false">
+      收起
+    </button>
     <button v-if="store.tagFilter.length" type="button" class="clear" @click="store.clearTagFilter()">
       <X :size="13" /> 清除
     </button>
-    <p class="hint">可多选，显示包含任一标签的书签，并与搜索结果叠加</p>
   </div>
 </template>
 
@@ -60,6 +79,7 @@ const tags = computed(() => {
   text-shadow: var(--bg-text-shadow);
   cursor: pointer;
   font-size: 12px;
+  scroll-snap-align: start;
 }
 .tag.on {
   background: var(--primary);
@@ -74,20 +94,29 @@ const tags = computed(() => {
 .tag.on .n {
   opacity: 0.9;
 }
-.clear {
+.clear,
+.more {
+  flex-shrink: 0;
   background: transparent;
 }
-.hint {
-  flex-basis: 100%;
-  margin: 0;
-  font-size: 12px;
-  color: var(--bg-text);
-  text-shadow: var(--bg-text-shadow);
-  opacity: 0.75;
-}
 @media (max-width: 640px) {
-  .hint {
+  .tagbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    margin-right: -14px;
+    margin-left: -14px;
+    padding: 0 14px 2px;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 12px, #000 calc(100% - 12px), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 12px, #000 calc(100% - 12px), transparent);
+  }
+  .tagbar::-webkit-scrollbar {
     display: none;
+  }
+  .tag,
+  .clear {
+    flex-shrink: 0;
   }
 }
 </style>
