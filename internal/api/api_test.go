@@ -411,6 +411,93 @@ func TestGuestOmitsPrivateBookmarkTags(t *testing.T) {
 	}
 }
 
+func TestGuestUntaggedBookmarksMarshalEmptyTags(t *testing.T) {
+	c := newTestServer(t)
+	c.login()
+	admin := decode[bootstrap](t, c.do("GET", "/api/data", nil))
+	if len(admin.Data.Groups) == 0 {
+		t.Fatal("默认数据应有分组")
+	}
+	gid := admin.Data.Groups[0].ID
+	created := c.do("POST", "/api/groups/"+gid+"/bookmarks", map[string]any{
+		"title": "无标签", "url": "https://untagged.example.com",
+	})
+	if created.Code != http.StatusCreated {
+		t.Fatalf("创建无标签书签: %d %s", created.Code, created.Body)
+	}
+	priv := c.do("POST", "/api/groups/"+gid+"/bookmarks", map[string]any{
+		"title": "私密站", "url": "https://hidden-tag.example.com", "private": true, "tags": []string{"机密标签"},
+	})
+	if priv.Code != http.StatusCreated {
+		t.Fatalf("创建私密书签: %d %s", priv.Code, priv.Body)
+	}
+	c.cookie = nil
+
+	assertGuest := func(raw string) {
+		t.Helper()
+		if strings.Contains(raw, `"tags":null`) || strings.Contains(raw, `"tags": null`) {
+			t.Fatalf("访客数据把空标签写成了 null: %s", raw)
+		}
+		if !strings.Contains(raw, `"tags":[]`) {
+			t.Fatalf("无标签书签应序列化为 tags:[]: %s", raw)
+		}
+		for _, secret := range []string{"机密标签", "hidden-tag.example.com"} {
+			if strings.Contains(raw, secret) {
+				t.Fatalf("访客响应泄露 %q", secret)
+			}
+		}
+		var bs bootstrap
+		if err := json.Unmarshal([]byte(raw), &bs); err != nil {
+			t.Fatalf("解析访客数据: %v", err)
+		}
+		if bs.Admin {
+			t.Fatal("访客不应是管理员")
+		}
+		var found bool
+		for _, g := range bs.Data.Groups {
+			if g.Private {
+				t.Fatal("访客不应看到私密分组")
+			}
+			for _, b := range g.Bookmarks {
+				if b.Private {
+					t.Fatal("访客不应看到私密书签")
+				}
+				if b.Tags == nil {
+					t.Fatalf("书签 %q 的 tags 为 nil，应为空数组", b.Title)
+				}
+				if b.URL == "https://untagged.example.com" {
+					found = true
+					if len(b.Tags) != 0 {
+						t.Fatalf("无标签书签应为空数组: %#v", b.Tags)
+					}
+				}
+			}
+		}
+		if !found {
+			t.Fatal("访客数据应包含无标签的公开书签")
+		}
+	}
+
+	guest := c.do("GET", "/api/data", nil)
+	if guest.Code != http.StatusOK {
+		t.Fatalf("访客读取 /api/data: %d %s", guest.Code, guest.Body)
+	}
+	assertGuest(guest.Body.String())
+
+	page := c.do("GET", "/", nil).Body.String()
+	const marker = `<script id="np-boot" type="application/json">`
+	start := strings.Index(page, marker)
+	if start < 0 {
+		t.Fatalf("未注入首屏数据: %s", page)
+	}
+	rest := page[start+len(marker):]
+	end := strings.Index(rest, "</script>")
+	if end < 0 {
+		t.Fatal("首屏数据未闭合")
+	}
+	assertGuest(rest[:end])
+}
+
 func TestImportExport(t *testing.T) {
 	c := newTestServer(t)
 	c.login()

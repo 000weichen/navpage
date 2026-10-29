@@ -158,12 +158,11 @@ func (d Data) Public() Data {
 				continue
 			}
 			b.InternalURL = ""
-			// 拷贝标签，避免访客视图和原数据共享底层数组；nil 写成空数组
-			if b.Tags == nil {
-				b.Tags = []string{}
-			} else {
-				b.Tags = append([]string(nil), b.Tags...)
-			}
+			// 拷贝标签，避免和原数据共享底层数组。
+			// make 的长度即使是 0 也是非 nil 切片；append 到 nil 上拷贝空切片会变回 nil，JSON 就会变成 null。
+			tags := make([]string, len(b.Tags))
+			copy(tags, b.Tags)
+			b.Tags = tags
 			ng.Bookmarks = append(ng.Bookmarks, b)
 		}
 		// 原本有书签但全部被过滤的分组，对访客隐藏

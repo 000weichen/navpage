@@ -405,6 +405,8 @@ func TestPublicHidesPrivateTags(t *testing.T) {
 	d := Data{Groups: []Group{
 		{ID: "g1", Name: "公开", Bookmarks: []Bookmark{
 			{ID: "pub", URL: "https://a.example.com", InternalURL: "http://10.0.0.1", Tags: []string{"公开标签"}},
+			{ID: "bare", URL: "https://bare.example.com"},
+			{ID: "empty", URL: "https://empty.example.com", Tags: []string{}},
 			{ID: "priv", URL: "https://secret.example.com", Private: true, Tags: []string{"机密标签"}},
 			{ID: "only-internal", InternalURL: "http://10.0.0.2", Tags: []string{"内网标签"}},
 		}},
@@ -413,23 +415,31 @@ func TestPublicHidesPrivateTags(t *testing.T) {
 		}},
 	}}
 	p := d.Public()
-	if len(p.Groups) != 1 || len(p.Groups[0].Bookmarks) != 1 {
+	if len(p.Groups) != 1 || len(p.Groups[0].Bookmarks) != 3 {
 		t.Fatalf("访客应只看到公开书签: %+v", p.Groups)
 	}
 	got := p.Groups[0].Bookmarks[0]
 	if got.InternalURL != "" || strings.Join(got.Tags, ",") != "公开标签" {
 		t.Fatalf("公开书签应保留自己的标签并去掉内网地址: %+v", got)
 	}
+	for _, b := range p.Groups[0].Bookmarks[1:] {
+		if b.Tags == nil || len(b.Tags) != 0 {
+			t.Fatalf("没有标签的公开书签应得到空数组: %#v", b.Tags)
+		}
+	}
 	blob, err := json.Marshal(p)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if bytes.Contains(blob, []byte(`"tags":null`)) || !bytes.Contains(blob, []byte(`"tags":[]`)) {
+		t.Fatalf("无标签书签应序列化为 tags:[]: %s", blob)
 	}
 	for _, secret := range []string{"机密标签", "内网标签", "分组机密", "secret.example.com", "hidden.example.com", "10.0.0.1"} {
 		if bytes.Contains(blob, []byte(secret)) {
 			t.Fatalf("访客数据泄露 %q: %s", secret, blob)
 		}
 	}
-	if d.Groups[0].Bookmarks[0].InternalURL == "" || len(d.Groups[0].Bookmarks[1].Tags) != 1 {
+	if d.Groups[0].Bookmarks[0].InternalURL == "" || d.Groups[0].Bookmarks[1].Tags != nil || len(d.Groups[0].Bookmarks[3].Tags) != 1 {
 		t.Fatal("Public 不应修改原数据")
 	}
 }
