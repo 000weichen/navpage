@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { X } from 'lucide-vue-next'
 import { useAppStore } from '../stores/app'
 import { collectTags, visibleTags } from '../utils/tags'
 
@@ -20,6 +19,8 @@ const tags = computed(() => {
 })
 
 const visible = computed(() => visibleTags(tags.value, store.tagFilter, limit, expanded.value))
+const selectedVisible = computed(() => visible.value.filter((item) => store.tagFilter.includes(item.tag)))
+const restVisible = computed(() => visible.value.filter((item) => !store.tagFilter.includes(item.tag)))
 
 const hiddenCount = computed(() => Math.max(0, tags.value.length - visible.value.length))
 </script>
@@ -27,12 +28,23 @@ const hiddenCount = computed(() => Math.max(0, tags.value.length - visible.value
 <template>
   <div v-if="tags.length" class="tagbar" role="group" aria-label="按标签筛选" :title="hint">
     <button
-      v-for="item in visible"
+      v-for="item in selectedVisible"
+      :key="item.tag"
+      type="button"
+      class="tag on"
+      :aria-pressed="true"
+      @click="store.toggleTagFilter(item.tag)"
+    >
+      {{ item.tag }}
+      <span class="n">{{ item.count }}</span>
+    </button>
+    <button v-if="selectedVisible.length" type="button" class="clear" @click="store.clearTagFilter()">清除</button>
+    <button
+      v-for="item in restVisible"
       :key="item.tag"
       type="button"
       class="tag"
-      :class="{ on: store.tagFilter.includes(item.tag) }"
-      :aria-pressed="store.tagFilter.includes(item.tag)"
+      :aria-pressed="false"
       @click="store.toggleTagFilter(item.tag)"
     >
       {{ item.tag }}
@@ -43,9 +55,6 @@ const hiddenCount = computed(() => Math.max(0, tags.value.length - visible.value
     </button>
     <button v-else-if="expanded && tags.length > limit" type="button" class="tag more" :aria-expanded="true" @click="expanded = false">
       收起
-    </button>
-    <button v-if="store.tagFilter.length" type="button" class="clear" @click="store.clearTagFilter()">
-      <X :size="13" /> 清除
     </button>
   </div>
 </template>
@@ -79,6 +88,7 @@ const hiddenCount = computed(() => Math.max(0, tags.value.length - visible.value
   background: var(--primary);
   border-color: transparent;
   color: var(--on-primary);
+  font-weight: 600;
   text-shadow: none;
 }
 .n {
@@ -88,7 +98,18 @@ const hiddenCount = computed(() => Math.max(0, tags.value.length - visible.value
 .tag.on .n {
   opacity: 0.9;
 }
-.clear,
+.clear {
+  flex-shrink: 0;
+  height: 24px;
+  padding: 0 8px;
+  border-color: transparent;
+  background: transparent;
+  font-size: 12px;
+  opacity: 0.9;
+}
+.clear:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
 .more {
   flex-shrink: 0;
   background: transparent;

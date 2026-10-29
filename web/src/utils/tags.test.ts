@@ -62,8 +62,14 @@ describe('tags', () => {
     expect(visibleTags(tags, ['标签0'], 8, false).map((item) => item.tag)).toEqual(
       tags.slice(0, 8).map((item) => item.tag),
     )
-    // 展开后全部可见
-    expect(visibleTags(tags, saved, 8, true)).toHaveLength(12)
+    // 标签不够折叠时，已选仍然置顶
+    expect(visibleTags(tags.slice(0, 5), ['标签4', '标签2'], 8, false).map((item) => item.tag)).toEqual([
+      '标签4', '标签2', '标签0', '标签1', '标签3',
+    ])
+    // 展开后全部可见，已选仍排在最前
+    const expanded = visibleTags(tags, saved, 8, true).map((item) => item.tag)
+    expect(expanded).toHaveLength(12)
+    expect(expanded.slice(0, 2)).toEqual(saved)
     // 书签已删、筛选还在时，选中项仍显示，方便用户看到并清除
     const stale = visibleTags(tags, ['已删除'], 8, false)
     expect(stale[0]).toEqual({ tag: '已删除', count: 0 })
