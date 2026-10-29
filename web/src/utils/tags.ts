@@ -46,6 +46,38 @@ export function matchesTags(bookmark: { tags?: string[] | null }, selected: stri
   return selected.some((tag) => have.has(tag))
 }
 
+export interface TagCount {
+  tag: string
+  count: number
+}
+
+/**
+ * 标签栏折叠。用量最高的 limit 个默认露出，其余收进 +N。
+ * 当前选中的标签始终排在最前、单独显示，不进 +N；标签不多、或已经展开时也同样置顶。
+ * 刷新后从本机恢复的筛选走同一条路径。
+ */
+export function visibleTags(tags: TagCount[], selected: string[], limit = 8, expanded = false): TagCount[] {
+  const byTag = new Map(tags.map((item) => [item.tag, item]))
+  const all = [...tags]
+  for (const tag of selected) {
+    if (!byTag.has(tag)) {
+      const item = { tag, count: 0 }
+      all.push(item)
+      byTag.set(tag, item)
+    }
+  }
+  const picked = selected.flatMap((tag) => {
+    const item = byTag.get(tag)
+    return item ? [item] : []
+  })
+  const pickedSet = new Set(picked.map((item) => item.tag))
+  const pin = (list: TagCount[]) => [...picked, ...list.filter((item) => !pickedSet.has(item.tag))]
+  if (expanded || all.length <= limit) return pin(all)
+  const shown = new Set(all.slice(0, limit).map((item) => item.tag))
+  for (const tag of selected) shown.add(tag)
+  return pin(all.filter((item) => shown.has(item.tag)))
+}
+
 export function collectTags(groups: Group[]): { tag: string; count: number }[] {
   const counts = new Map<string, number>()
   for (const group of groups) {

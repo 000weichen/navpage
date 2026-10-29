@@ -146,8 +146,6 @@ let openCount = 0
   border: 1px solid var(--panel-border);
   border-radius: var(--radius-lg);
   box-shadow: var(--elev-4);
-  -webkit-backdrop-filter: blur(20px);
-  backdrop-filter: blur(20px);
   outline: none;
 }
 .is-drawer {

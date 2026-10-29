@@ -46,8 +46,9 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisible
   gap: 8px;
   min-width: 0;
   margin: 0 0 14px;
-  font-size: 18px;
-  font-weight: 600;
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
   color: var(--bg-text);
   text-shadow: var(--bg-text-shadow);
 }

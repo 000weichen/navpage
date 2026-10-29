@@ -172,8 +172,8 @@ function onContextMenu(e: MouseEvent) {
   background-color: var(--card-bg);
   -webkit-backdrop-filter: var(--card-filter);
   backdrop-filter: var(--card-filter);
-  border: 0.5px solid var(--card-border);
-  box-shadow: var(--card-shadow);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--card-inset), var(--card-shadow);
   color: var(--fg);
   text-decoration: none;
   text-shadow: var(--card-text-shadow);
@@ -188,7 +188,7 @@ function onContextMenu(e: MouseEvent) {
 @media (hover: hover) {
   .card:hover {
     background-color: var(--card-hover);
-    box-shadow: var(--card-shadow-hover);
+    box-shadow: var(--card-inset), var(--card-shadow-hover);
     transform: scale(1.02);
   }
 }
@@ -209,6 +209,7 @@ function onContextMenu(e: MouseEvent) {
 /* 编辑模式：选中的加主题色描边，左上角是勾选圆点 */
 .selected .card {
   box-shadow:
+    var(--card-inset),
     0 0 0 2px var(--primary),
     var(--card-shadow);
 }
@@ -293,10 +294,12 @@ function onContextMenu(e: MouseEvent) {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0) 60%);
   pointer-events: none;
 }
-.dot {
+.icon-wrap > .dot {
   position: absolute;
   right: -2px;
   bottom: -2px;
+  width: 12px;
+  height: 12px;
 }
 .text {
   display: flex;
@@ -341,15 +344,30 @@ function onContextMenu(e: MouseEvent) {
   flex-shrink: 1;
   min-width: 0;
   max-width: 7em;
-  padding: 0 6px;
+  padding: 0 8px;
   border-radius: 999px;
-  background: rgba(var(--primary-rgb), 0.14);
-  color: var(--fg-muted);
-  font-size: 11px;
-  line-height: 18px;
+  background: rgba(var(--primary-rgb), 0.12);
+  color: var(--tag-fg);
+  font-size: 12px;
+  line-height: 20px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+@media (max-width: 400px) {
+  .card {
+    padding: 10px;
+  }
+  .icon-wrap {
+    width: 38px;
+    height: 38px;
+  }
+  .icon-wrap :deep(.bicon) {
+    font-size: 38px;
+  }
+  .tags {
+    display: none;
+  }
 }
 .lock {
   position: absolute;

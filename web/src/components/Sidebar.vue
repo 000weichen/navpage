@@ -185,7 +185,7 @@ function onContextMenu(e: MouseEvent, g: Group) {
 /* 与 Finder 一致的小节标题：小号、加粗、次要色 */
 .section {
   margin: 6px 10px 4px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--sidebar-tertiary);
 }
@@ -242,7 +242,7 @@ function onContextMenu(e: MouseEvent, g: Group) {
   color: inherit;
   cursor: pointer;
   text-align: left;
-  font-size: 13.5px;
+  font-size: 13px;
   transition: background 0.15s;
 }
 .collapsed .item {
@@ -253,9 +253,11 @@ function onContextMenu(e: MouseEvent, g: Group) {
   background: var(--sidebar-hover);
 }
 .item.active {
-  background: var(--sidebar-active-bg);
+  background: rgba(var(--primary-rgb), 0.14);
+  box-shadow: inset 2px 0 0 var(--primary);
+  font-weight: 600;
 }
-/* 线性图标用主题色着色（emoji 保持原色） */
+/* 线性图标用主题色着色（emoji 保持原色）；深色下用提亮后的主色 */
 .ico {
   display: inline-flex;
   align-items: center;
@@ -263,7 +265,10 @@ function onContextMenu(e: MouseEvent, g: Group) {
   flex-shrink: 0;
   width: 22px;
   height: 22px;
-  color: var(--primary);
+  color: var(--sidebar-icon, var(--primary));
+}
+.item.active .ico {
+  color: var(--sidebar-icon, var(--primary));
 }
 .label {
   flex: 1;

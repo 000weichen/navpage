@@ -47,7 +47,7 @@ const visible = computed(() => w.value.clock || w.value.date || w.value.weather.
   margin: 12px 0 22px;
 }
 .time {
-  font-size: clamp(48px, 9vw, 84px);
+  font-size: clamp(48px, 9vw, 72px);
   font-weight: 300;
   letter-spacing: 1px;
   line-height: 1.1;
@@ -76,6 +76,14 @@ const visible = computed(() => w.value.clock || w.value.date || w.value.weather.
   font-weight: 400;
 }
 .compact .sub {
-  font-size: 14px;
+  font-size: 13px;
+}
+@media (max-width: 640px) {
+  .clock {
+    margin: 4px 0 14px;
+  }
+  .clock:not(.compact) .time {
+    font-size: 56px;
+  }
 }
 </style>

@@ -9,7 +9,7 @@ function defaultTheme(): Theme {
     preset: 'ice',
     primary: ice.primary ?? '#0369a1',
     cardStyle: ice.cardStyle ?? 'glass',
-    cardOpacity: ice.cardOpacity ?? 0.68,
+    cardOpacity: ice.cardOpacity ?? 0.76,
     radius: ice.radius ?? 16,
     iconSize: ice.iconSize ?? 44,
     columns: 0,
