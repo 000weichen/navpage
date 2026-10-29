@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Group } from '../types'
 import { emptyBookmark } from './defaults'
 import { searchBookmarks } from './fuzzy'
-import { collectTags, filterByTags, matchesTags, normalizeTags, validateTags } from './tags'
+import { collectTags, filterByTags, matchesTags, normalizeTags, validateTags, visibleTags } from './tags'
 
 function group(bookmarks: { id: string; title: string; url: string; tags?: string[]; description?: string }[]): Group {
   return {
@@ -45,5 +45,28 @@ describe('tags', () => {
     expect(searchBookmarks(groups, 'jelly', 20, ['下载'])).toEqual([])
     expect(searchBookmarks(groups, 'nas', 20, ['影视']).map((hit) => hit.bookmark.id)).toEqual(['both'])
     expect(searchBookmarks(groups, '文件', 20, ['下载']).map((hit) => hit.bookmark.id)).toEqual(['both'])
+  })
+
+  it('已选标签始终露在 +N 外面，包括刷新后恢复的筛选', () => {
+    const tags = Array.from({ length: 12 }, (_, i) => ({ tag: `标签${i}`, count: 12 - i }))
+    // 与 localStorage 恢复后的 tagFilter 相同：两个低用量标签
+    const saved = ['标签11', '标签10']
+    const visible = visibleTags(tags, saved, 8, false)
+    const names = visible.map((item) => item.tag)
+    expect(names.slice(0, 2)).toEqual(saved)
+    expect(names).toEqual(['标签11', '标签10', ...tags.slice(0, 8).map((item) => item.tag)])
+    const hidden = tags.map((item) => item.tag).filter((tag) => !names.includes(tag))
+    expect(hidden).toEqual(['标签8', '标签9'])
+
+    // 已选本来就在前 8 个时，不额外撑开，未选的仍收进 +N
+    expect(visibleTags(tags, ['标签0'], 8, false).map((item) => item.tag)).toEqual(
+      tags.slice(0, 8).map((item) => item.tag),
+    )
+    // 展开后全部可见
+    expect(visibleTags(tags, saved, 8, true)).toHaveLength(12)
+    // 书签已删、筛选还在时，选中项仍显示，方便用户看到并清除
+    const stale = visibleTags(tags, ['已删除'], 8, false)
+    expect(stale[0]).toEqual({ tag: '已删除', count: 0 })
+    expect(stale.map((item) => item.tag)).toContain('已删除')
   })
 })

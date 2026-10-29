@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { X } from 'lucide-vue-next'
 import { useAppStore } from '../stores/app'
-import { collectTags } from '../utils/tags'
+import { collectTags, visibleTags } from '../utils/tags'
 
 const store = useAppStore()
 const expanded = ref(false)
@@ -19,13 +19,7 @@ const tags = computed(() => {
   return all
 })
 
-const visible = computed(() => {
-  if (expanded.value || tags.value.length <= limit) return tags.value
-  const head = tags.value.slice(0, limit)
-  const shown = new Set(head.map((item) => item.tag))
-  const selected = tags.value.filter((item) => store.tagFilter.includes(item.tag) && !shown.has(item.tag))
-  return [...head, ...selected]
-})
+const visible = computed(() => visibleTags(tags.value, store.tagFilter, limit, expanded.value))
 
 const hiddenCount = computed(() => Math.max(0, tags.value.length - visible.value.length))
 </script>
