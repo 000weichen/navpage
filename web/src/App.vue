@@ -12,6 +12,7 @@ import CommandPalette from './components/CommandPalette.vue'
 import ConfirmDialog from './components/ConfirmDialog.vue'
 import ContextMenu from './components/ContextMenu.vue'
 import FrequentSection from './components/FrequentSection.vue'
+import TagFilter from './components/TagFilter.vue'
 import HitokotoWidget from './components/HitokotoWidget.vue'
 import LoginDialog from './components/LoginDialog.vue'
 import SearchBar from './components/SearchBar.vue'
@@ -65,6 +66,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       <div class="content" :style="{ maxWidth }">
         <ClockWidget />
         <SearchBar ref="searchBar" />
+        <TagFilter v-if="!store.loading && !store.loadError" />
         <HitokotoWidget v-if="store.settings.widgets.hitokoto && !store.loading" />
         <FrequentSection v-if="store.settings.widgets.frequent && !store.loading && !store.loadError && !store.editMode" />
         <div v-if="store.loading" class="skeleton-grid" aria-busy="true" aria-label="加载中">

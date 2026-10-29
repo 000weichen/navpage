@@ -1,6 +1,7 @@
 package store
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -326,5 +327,119 @@ func TestSettingsNormalize(t *testing.T) {
 	}
 	if len(s.Search.Engines) != 1 || s.Search.Engine != "ok" {
 		t.Fatalf("搜索引擎校正错误: %+v", s.Search)
+	}
+}
+
+func TestTagsMigrationRoundTrip(t *testing.T) {
+	raw := []byte(`{"version":1,"groups":[{"id":"g","name":"常用","bookmarks":[
+		{"id":"a","title":"没有标签","url":"https://a.example.com"},
+		{"id":"b","title":"有标签","url":"https://b.example.com","tags":[" 影视 ","影视","下载",""]}
+	]}]}`)
+	d, err := ParseData(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Version != CurrentVersion {
+		t.Fatalf("版本应升到 %d，得到 %d", CurrentVersion, d.Version)
+	}
+	a := d.Groups[0].Bookmarks[0]
+	if a.Tags == nil || len(a.Tags) != 0 {
+		t.Fatalf("缺失 tags 应为空数组: %#v", a.Tags)
+	}
+	b := d.Groups[0].Bookmarks[1]
+	if strings.Join(b.Tags, ",") != "影视,下载" {
+		t.Fatalf("标签未去空白去重: %#v", b.Tags)
+	}
+	out, err := json.Marshal(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(out, []byte(`"tags":[]`)) || !bytes.Contains(out, []byte(`"影视"`)) {
+		t.Fatalf("导出 JSON 应包含空标签数组和已有标签: %s", out)
+	}
+	again, err := ParseData(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(again.Groups[0].Bookmarks[1].Tags, ",") != "影视,下载" {
+		t.Fatalf("往返后标签丢失: %#v", again.Groups[0].Bookmarks[1].Tags)
+	}
+
+	long := strings.Repeat("标", maxTagRunes+3)
+	clamped, err := ParseData([]byte(`{"version":1,"groups":[{"name":"g","bookmarks":[{"title":"x","url":"https://c.example.com","tags":["` + long + `","1","2","3","4","5","6","7","8","9"]}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tags := clamped.Groups[0].Bookmarks[0].Tags
+	if len(tags) != maxBookmarkTags || tags[0] != strings.Repeat("标", maxTagRunes) {
+		t.Fatalf("导入应截断超长并限制数量: %#v", tags)
+	}
+}
+
+func TestValidateTags(t *testing.T) {
+	ok := Bookmark{URL: "https://a.example.com", Tags: []string{"代码", " 代码 ", "文档"}}
+	if err := ValidateBookmark(&ok); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(ok.Tags, ",") != "代码,文档" {
+		t.Fatalf("合法标签未规整: %#v", ok.Tags)
+	}
+	tooLong := Bookmark{URL: "https://a.example.com", Tags: []string{strings.Repeat("啊", maxTagRunes+1)}}
+	if err := ValidateBookmark(&tooLong); err == nil {
+		t.Fatal("超长标签应拒绝")
+	}
+	many := Bookmark{URL: "https://a.example.com"}
+	for i := 0; i < maxBookmarkTags+1; i++ {
+		many.Tags = append(many.Tags, string(rune('a'+i)))
+	}
+	if err := ValidateBookmark(&many); err == nil {
+		t.Fatal("超出数量应拒绝")
+	}
+	empty := Bookmark{URL: "https://a.example.com"}
+	if err := ValidateBookmark(&empty); err != nil || empty.Tags == nil || len(empty.Tags) != 0 {
+		t.Fatalf("未提供标签应为空数组: err=%v tags=%#v", err, empty.Tags)
+	}
+}
+
+func TestPublicHidesPrivateTags(t *testing.T) {
+	d := Data{Groups: []Group{
+		{ID: "g1", Name: "公开", Bookmarks: []Bookmark{
+			{ID: "pub", URL: "https://a.example.com", InternalURL: "http://10.0.0.1", Tags: []string{"公开标签"}},
+			{ID: "bare", URL: "https://bare.example.com"},
+			{ID: "empty", URL: "https://empty.example.com", Tags: []string{}},
+			{ID: "priv", URL: "https://secret.example.com", Private: true, Tags: []string{"机密标签"}},
+			{ID: "only-internal", InternalURL: "http://10.0.0.2", Tags: []string{"内网标签"}},
+		}},
+		{ID: "g2", Name: "私密分组", Private: true, Bookmarks: []Bookmark{
+			{ID: "hidden", URL: "https://hidden.example.com", Tags: []string{"分组机密"}},
+		}},
+	}}
+	p := d.Public()
+	if len(p.Groups) != 1 || len(p.Groups[0].Bookmarks) != 3 {
+		t.Fatalf("访客应只看到公开书签: %+v", p.Groups)
+	}
+	got := p.Groups[0].Bookmarks[0]
+	if got.InternalURL != "" || strings.Join(got.Tags, ",") != "公开标签" {
+		t.Fatalf("公开书签应保留自己的标签并去掉内网地址: %+v", got)
+	}
+	for _, b := range p.Groups[0].Bookmarks[1:] {
+		if b.Tags == nil || len(b.Tags) != 0 {
+			t.Fatalf("没有标签的公开书签应得到空数组: %#v", b.Tags)
+		}
+	}
+	blob, err := json.Marshal(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(blob, []byte(`"tags":null`)) || !bytes.Contains(blob, []byte(`"tags":[]`)) {
+		t.Fatalf("无标签书签应序列化为 tags:[]: %s", blob)
+	}
+	for _, secret := range []string{"机密标签", "内网标签", "分组机密", "secret.example.com", "hidden.example.com", "10.0.0.1"} {
+		if bytes.Contains(blob, []byte(secret)) {
+			t.Fatalf("访客数据泄露 %q: %s", secret, blob)
+		}
+	}
+	if d.Groups[0].Bookmarks[0].InternalURL == "" || d.Groups[0].Bookmarks[1].Tags != nil || len(d.Groups[0].Bookmarks[3].Tags) != 1 {
+		t.Fatal("Public 不应修改原数据")
 	}
 }

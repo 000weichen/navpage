@@ -131,6 +131,9 @@ function onContextMenu(e: MouseEvent) {
       <span class="text">
         <span class="title">{{ bookmark.title }}</span>
         <span v-if="showDesc" class="desc">{{ bookmark.description }}</span>
+        <span v-if="layout === 'row' && bookmark.tags?.length" class="tags">
+          <span v-for="tag in bookmark.tags.slice(0, 3)" :key="tag" class="tag">{{ tag }}</span>
+        </span>
       </span>
       <span v-if="bookmark.private && store.admin" class="lock private-badge" title="私密：访客不可见"><Lock :size="12" /></span>
     </a>
@@ -326,6 +329,27 @@ function onContextMenu(e: MouseEvent) {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.tags {
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+.tag {
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 7em;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(var(--primary-rgb), 0.14);
+  color: var(--fg-muted);
+  font-size: 11px;
+  line-height: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .lock {
   position: absolute;

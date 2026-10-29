@@ -45,6 +45,6 @@ export function defaultSettings(): Settings {
 export function emptyBookmark(): BookmarkInput {
   return {
     title: '', url: '', internalUrl: '', description: '', icon: { type: 'auto', value: '' },
-    newTab: true, statusCheck: true, private: false,
+    newTab: true, statusCheck: true, private: false, tags: [],
   }
 }

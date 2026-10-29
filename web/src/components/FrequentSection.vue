@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { History } from 'lucide-vue-next'
 import { useAppStore } from '../stores/app'
+import { matchesTags } from '../utils/tags'
 import { topBookmarks, usage, type UsageEntry } from '../utils/usage'
 import BookmarkCard from './BookmarkCard.vue'
 
@@ -11,7 +12,7 @@ const store = useAppStore()
 const snapshot = ref<Record<string, UsageEntry>>({ ...usage.value })
 // 移除某个书签（右键“从常用中移除”）需要立即生效，所以只按快照排序、按实时数据过滤
 const items = computed(() =>
-  topBookmarks(store.groups, snapshot.value).filter((x) => usage.value[x.bookmark.id]),
+  topBookmarks(store.groups, snapshot.value).filter((x) => usage.value[x.bookmark.id] && matchesTags(x.bookmark, store.tagFilter)),
 )
 
 function onVisible() {

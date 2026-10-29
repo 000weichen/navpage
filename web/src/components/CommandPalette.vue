@@ -5,6 +5,7 @@ import { useAppStore } from '../stores/app'
 import { useUiStore } from '../stores/ui'
 import type { Bookmark, Group } from '../types'
 import { groupScore, searchBookmarks } from '../utils/fuzzy'
+import { matchesTags } from '../utils/tags'
 import { hostOf } from '../utils/network'
 import { loadPinyin, pinyinReady } from '../utils/pinyin'
 import { recordVisit, scoreOf, usage } from '../utils/usage'
@@ -27,6 +28,7 @@ const items = computed<Item[]>(() => {
     // 没有输入时按本设备的使用频率排序，常用的排在最前面
     const now = Date.now()
     const all = store.groups.flatMap((g) => g.bookmarks.map((b) => ({ kind: 'bookmark' as const, bookmark: b, group: g })))
+      .filter((x) => matchesTags(x.bookmark, store.tagFilter))
     return all
       .map((x, i) => ({ x, i, s: scoreOf(usage.value[x.bookmark.id], now) }))
       .sort((a, b) => b.s - a.s || a.i - b.i)
@@ -40,7 +42,7 @@ const items = computed<Item[]>(() => {
     .sort((a, b) => b.s - a.s)
     .slice(0, 3)
     .map((x) => ({ kind: 'group' as const, group: x.g }))
-  const bookmarks = searchBookmarks(store.groups, q, 30).map((h) => ({ kind: 'bookmark' as const, bookmark: h.bookmark, group: h.group }))
+  const bookmarks = searchBookmarks(store.groups, q, 30, store.tagFilter).map((h) => ({ kind: 'bookmark' as const, bookmark: h.bookmark, group: h.group }))
   return [...bookmarks, ...groups]
 })
 

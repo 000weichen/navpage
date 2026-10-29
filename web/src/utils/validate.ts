@@ -1,4 +1,5 @@
 import type { BookmarkInput } from '../types'
+import { validateTags } from './tags'
 
 /** 补全协议并校验地址（与后端 NormalizeURL 规则一致）。返回 null 表示非法，空字符串表示未填写。 */
 export function normalizeUrl(input: string): string | null {
@@ -19,7 +20,7 @@ export function normalizeUrl(input: string): string | null {
   }
 }
 
-export type FormErrors = Partial<Record<'title' | 'url' | 'internalUrl' | 'description' | 'icon', string>>
+export type FormErrors = Partial<Record<'title' | 'url' | 'internalUrl' | 'description' | 'icon' | 'tags', string>>
 
 /** 书签表单校验。 */
 export function validateBookmark(b: BookmarkInput): FormErrors {
@@ -34,6 +35,8 @@ export function validateBookmark(b: BookmarkInput): FormErrors {
   if (b.icon.type === 'url' && !normalizeUrl(b.icon.value)) e.icon = '请填写有效的图标地址'
   if (b.icon.type === 'upload' && !b.icon.value) e.icon = '请上传图标'
   if (b.icon.type === 'letter' && [...b.icon.value].length > 4) e.icon = '文字图标最多 4 个字符'
+  const tagError = validateTags(b.tags)
+  if (tagError) e.tags = tagError
   return e
 }
 

@@ -1,13 +1,17 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { FolderPlus } from 'lucide-vue-next'
 import { useAppStore } from '../stores/app'
 import { useUiStore } from '../stores/ui'
+import { filterByTags } from '../utils/tags'
 import GroupSection from './GroupSection.vue'
 
 const store = useAppStore()
 const ui = useUiStore()
 const root = ref<HTMLElement | null>(null)
+// 编辑时不过滤，否则拖拽排序会改到副本上
+const visibleGroups = computed(() => (store.editMode ? store.groups : filterByTags(store.groups, store.tagFilter)))
+const filtering = computed(() => !store.editMode && store.tagFilter.length > 0)
 let scroller: HTMLElement | null = null
 
 // 点击侧边栏后的平滑滚动期间，暂停根据滚动位置更新高亮，避免高亮在途经的分组间闪烁
@@ -79,7 +83,12 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="root" class="all-groups">
-    <GroupSection v-for="g in store.groups" :key="g.id" :group="g" />
+    <p v-if="store.editMode && store.tagFilter.length" class="filter-note">编辑时显示全部书签，标签筛选会暂时暂停</p>
+    <div v-if="filtering && !visibleGroups.length" class="empty">
+      <p>没有包含所选标签的书签</p>
+      <button type="button" class="chip-btn" @click="store.clearTagFilter()">清除筛选</button>
+    </div>
+    <GroupSection v-for="g in visibleGroups" :key="g.id" :group="g" />
     <button v-if="store.admin && store.editMode && store.groups.length" type="button" class="chip-btn new-group" @click="ui.editGroup(null)">
       <FolderPlus :size="16" /> 新建分组
     </button>
@@ -114,6 +123,13 @@ onBeforeUnmount(() => {
 .empty p {
   margin: 0;
   opacity: 0.85;
+}
+.filter-note {
+  margin: 0 0 12px;
+  font-size: 12px;
+  color: var(--bg-text);
+  text-shadow: var(--bg-text-shadow);
+  opacity: 0.8;
 }
 .tail {
   height: 40vh;
