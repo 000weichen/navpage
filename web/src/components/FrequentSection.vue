@@ -40,15 +40,25 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisible
 }
 .title {
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 8px;
+  min-width: 0;
   margin: 0 0 14px;
   font-size: 18px;
   font-weight: 600;
   color: var(--bg-text);
   text-shadow: var(--bg-text-shadow);
 }
+.title > span:not(.hint) {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
 .hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 12px;
   font-weight: 400;
   opacity: 0.65;

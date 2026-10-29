@@ -80,7 +80,7 @@ function toggleGroup() {
   <section :id="'group-' + group.id" class="group-section" :data-group-id="group.id" :aria-labelledby="'gt-' + group.id">
     <h2 :id="'gt-' + group.id" class="group-title" @contextmenu="onBackgroundMenu">
       <GroupIcon :icon="group.icon" :size="20" />
-      <span>{{ group.name }}</span>
+      <span class="name">{{ group.name }}</span>
       <span class="count">{{ group.bookmarks.length }}</span>
       <span v-if="offline.length" class="offline-count" :title="'离线：' + offline.map((b) => b.title).join('、')">
         {{ offline.length }} 个离线
@@ -131,34 +131,48 @@ function toggleGroup() {
   /* 粘性顶栏的高度，滚动定位时不被遮挡 */
   scroll-margin-top: 72px;
   margin-bottom: 30px;
+  min-width: 0;
 }
 .group-title {
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 8px;
+  min-width: 0;
   margin: 0 0 14px;
   font-size: 18px;
   font-weight: 600;
   color: var(--bg-text);
   text-shadow: var(--bg-text-shadow);
 }
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .count {
+  flex-shrink: 0;
   font-size: 12px;
   font-weight: 400;
+  white-space: nowrap;
   opacity: 0.7;
 }
 .offline-count {
+  flex-shrink: 0;
   padding: 1px 8px;
   border-radius: 999px;
   background: var(--status-offline);
   color: #fff;
   font-size: 11px;
   font-weight: 500;
+  white-space: nowrap;
   text-shadow: none;
   cursor: help;
 }
 .title-btn {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
   width: 26px;
@@ -167,6 +181,7 @@ function toggleGroup() {
   border-radius: 7px;
   background: rgba(255, 255, 255, 0.16);
   color: inherit;
+  white-space: nowrap;
   cursor: pointer;
 }
 .title-btn:hover {
