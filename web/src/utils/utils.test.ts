@@ -84,7 +84,7 @@ describe('theme', () => {
     expect(defaultSettings().theme.preset).toBe('ice')
     expect(defaultSettings().theme.primary).toBe('#0369a1')
     expect(defaultSettings().theme.cardOpacity).toBe(0.76)
-    expect(presets.find((p) => p.id === 'ink')?.theme.cardOpacity).toBe(0.64)
+    expect(presets.find((p) => p.id === 'ink')?.theme.cardOpacity).toBe(0.72)
     expect(defaultSettings().theme.sidebarOpacity).toBe(0.78)
     for (const id of ['ice', 'ink']) {
       const theme = presets.find((p) => p.id === id)!.theme
@@ -103,7 +103,9 @@ describe('theme', () => {
     expect(v['--card-border']).toBe('rgba(255, 255, 255, 0.55)')
     expect(v['--card-inset']).toContain('rgba(255, 255, 255, 0.5)')
     expect(v['--fg-muted']).toContain('0.85')
-    expect(v['--tag-fg']).toBe('#0c4a6e')
+    expect(v['--tag-fg']).toBe('color-mix(in srgb, var(--primary) 70%, #000)')
+    expect(v['--offline-badge-bg']).toBe('#d70015')
+    expect(v['--panel-bg']).toBe('#ffffff')
 
     const cols = themeVars({ ...t, columns: 4 }, true)
     // 固定列数也会在窄屏自动换行，每列不小于卡片最小宽度
@@ -113,7 +115,8 @@ describe('theme', () => {
     expect(themeVars({ ...t, columns: 0, cardLayout: 'tile', iconSize: 60 }, false)['--grid-cols']).toContain('/ 4 - 0.1px')
     expect(cols['--card-bg']).toContain('14, 22, 24')
     expect(cols['--card-inset']).toContain('0.06')
-    expect(cols['--tag-fg']).toBe('#e0f2fe')
+    expect(cols['--tag-fg']).toBe('color-mix(in srgb, var(--primary) 30%, #fff)')
+    expect(cols['--panel-bg']).toBe('#1c1c22')
     expect(cols['--offline-badge-fg']).toBe('#ffb4ae')
 
     const tr = themeVars({ ...t, cardStyle: 'transparent', textColor: '#ffcc00' }, false)

@@ -25,7 +25,7 @@ export const presets: Preset[] = [
     name: '夜深墨青',
     note: '推荐深色壁纸，或墨青到近黑的渐变；遮罩可略高，避免亮色背景冲淡卡片。',
     theme: {
-      mode: 'dark', primary: '#0f766e', cardStyle: 'glass', cardOpacity: 0.64, radius: 18, iconSize: 44,
+      mode: 'dark', primary: '#0f766e', cardStyle: 'glass', cardOpacity: 0.72, radius: 18, iconSize: 44,
       cardLayout: 'row', showDesc: true, textColor: '',
       sidebarStyle: 'glass', sidebarOpacity: 0.62, sidebarLayout: 'floating', sidebarAlign: 'top',
     },
@@ -195,11 +195,13 @@ export function themeVars(t: Theme, dark: boolean): Record<string, string> {
     '--card-filter': t.cardStyle === 'glass' ? 'blur(20px) saturate(1.25)' : 'none',
     '--glass-filter': t.cardStyle === 'glass' ? 'blur(20px) saturate(1.4)' : 'none',
     '--chip-filter': 'blur(12px)',
-    '--tag-fg': dark ? '#e0f2fe' : '#0c4a6e',
-    '--offline-badge-bg': dark ? 'rgba(255, 59, 48, 0.2)' : '#ff3b30',
+    '--tag-fg': dark
+      ? 'color-mix(in srgb, var(--primary) 30%, #fff)'
+      : 'color-mix(in srgb, var(--primary) 70%, #000)',
+    '--offline-badge-bg': dark ? 'rgba(255, 59, 48, 0.2)' : '#d70015',
     '--offline-badge-fg': dark ? '#ffb4ae' : '#ffffff',
     ...sidebarVars(t, dark, bgText),
-    '--panel-bg': dark ? 'rgba(28, 28, 34, 0.96)' : 'rgba(255, 255, 255, 0.97)',
+    '--panel-bg': dark ? '#1c1c22' : '#ffffff',
     '--panel-fg': dark ? '#f4f4f5' : '#1e293b',
     '--panel-muted': dark ? '#c4c4ce' : '#475569',
     '--panel-border': dark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(15, 23, 42, 0.10)',

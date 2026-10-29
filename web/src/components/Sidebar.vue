@@ -254,6 +254,7 @@ function onContextMenu(e: MouseEvent, g: Group) {
 }
 .item.active {
   background: rgba(var(--primary-rgb), 0.14);
+  box-shadow: inset 2px 0 0 var(--primary);
   font-weight: 600;
 }
 /* 线性图标用主题色着色（emoji 保持原色）；深色下用提亮后的主色 */

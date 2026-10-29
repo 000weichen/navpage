@@ -123,6 +123,7 @@ const hiddenCount = computed(() => Math.max(0, tags.value.length - visible.value
     margin-right: -14px;
     margin-left: -14px;
     padding: 0 14px 2px;
+    scroll-padding-inline: 14px;
     -webkit-mask-image: linear-gradient(to right, transparent, #000 12px, #000 calc(100% - 12px), transparent);
     mask-image: linear-gradient(to right, transparent, #000 12px, #000 calc(100% - 12px), transparent);
   }

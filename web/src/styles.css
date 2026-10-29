@@ -31,10 +31,10 @@
   --card-filter: blur(20px) saturate(1.25);
   --glass-filter: blur(20px) saturate(1.4);
   --chip-filter: blur(12px);
-  --tag-fg: #0c4a6e;
-  --offline-badge-bg: #ff3b30;
+  --tag-fg: color-mix(in srgb, var(--primary) 70%, #000);
+  --offline-badge-bg: #d70015;
   --offline-badge-fg: #fff;
-  --panel-bg: rgba(255, 255, 255, 0.97);
+  --panel-bg: #ffffff;
   --panel-fg: #1e293b;
   --panel-muted: #475569;
   --badge-bg: rgba(255, 255, 255, 0.82);
@@ -261,7 +261,8 @@ select.input {
   padding: 0 10px;
   border-radius: var(--radius-sm);
   border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(255, 255, 255, 0.14);
+  /* 0.18 叠在浅色壁纸上，白字对比只有约 2.4:1。提到 0.55 后，即使背后是白卡片也超过 4.5:1 */
+  background: rgba(0, 0, 0, 0.55);
   -webkit-backdrop-filter: var(--chip-filter);
   backdrop-filter: var(--chip-filter);
   color: var(--bg-text);
@@ -271,13 +272,18 @@ select.input {
   transition: background 0.15s;
 }
 .chip-btn:hover {
-  background: rgba(255, 255, 255, 0.24);
+  background: rgba(0, 0, 0, 0.68);
 }
 .chip-btn.active {
   background: var(--primary);
   color: var(--on-primary);
   border-color: transparent;
   text-shadow: none;
+}
+/* 深色侧栏选中行：用提亮后的图标色铺一层，比 14% 主色更看得出 */
+html[data-theme='dark'] .sidebar .item.active {
+  background: color-mix(in srgb, var(--sidebar-icon) 18%, transparent);
+  box-shadow: none;
 }
 
 .skeleton {

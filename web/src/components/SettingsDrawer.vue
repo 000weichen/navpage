@@ -67,6 +67,8 @@ const tabs: { id: SettingsTab; label: string; icon: unknown }[] = [
   overflow-x: auto;
   scrollbar-width: none;
   background: var(--panel-bg);
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
 }
 .tabs::-webkit-scrollbar {
   display: none;
