@@ -23,10 +23,11 @@ func DefaultSettings() Settings {
 	return Settings{
 		Title: "我的导航",
 		Theme: Theme{
-			Mode: "auto", Preset: "glass", Primary: "#3b82f6", CardStyle: "glass",
-			CardOpacity: 0.55, Radius: 14, IconSize: 44, Columns: 0, TextColor: "",
+			// 与前端 presets 中的「清透冰蓝」一致，作为空数据 / 首次启动的默认外观
+			Mode: "auto", Preset: "ice", Primary: "#0369a1", CardStyle: "glass",
+			CardOpacity: 0.68, Radius: 16, IconSize: 44, Columns: 0, TextColor: "",
 			CardLayout: "row", ShowDesc: true,
-			SidebarStyle: "glass", SidebarOpacity: 0.72, SidebarLayout: "floating", SidebarAlign: "top",
+			SidebarStyle: "glass", SidebarOpacity: 0.78, SidebarLayout: "floating", SidebarAlign: "top",
 		},
 		Background: Background{
 			Type: "bing", Color: "#1e293b",

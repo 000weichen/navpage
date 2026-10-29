@@ -167,11 +167,11 @@ function onKeydown(e: KeyboardEvent) {
   max-height: 70vh;
   display: flex;
   flex-direction: column;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: var(--panel-bg);
   color: var(--panel-fg);
   border: 1px solid var(--panel-border);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--elev-4);
   overflow: hidden;
 }
 .q {

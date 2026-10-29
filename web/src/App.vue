@@ -140,7 +140,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 }
 @media (max-width: 768px) {
   .content {
-    padding: 0 14px 24px;
+    padding:
+      0
+      max(14px, env(safe-area-inset-right))
+      calc(24px + env(safe-area-inset-bottom))
+      max(14px, env(safe-area-inset-left));
   }
 }
 </style>

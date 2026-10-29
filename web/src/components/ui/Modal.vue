@@ -144,8 +144,8 @@ let openCount = 0
   background: var(--panel-bg);
   color: var(--panel-fg);
   border: 1px solid var(--panel-border);
-  border-radius: 16px;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.3);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--elev-4);
   -webkit-backdrop-filter: blur(20px);
   backdrop-filter: blur(20px);
   outline: none;

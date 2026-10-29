@@ -87,7 +87,7 @@ async function testNotify() {
       本设备正在使用 <b>{{ store.useInternal ? '内网' : '外网' }}</b> 地址。
     </div>
 
-    <h3 class="sec">离线通知</h3>
+    <h3 class="settings-sec">离线通知</h3>
     <p class="field-hint">
       开启了在线检测的书签连续两次检测失败（约 10 分钟）时发送通知，恢复后再发一次。地址里通常带有令牌，只保存在服务端。
     </p>
@@ -123,12 +123,6 @@ async function testNotify() {
   border-radius: 10px;
   background: var(--input-bg);
   font-size: 13px;
-}
-.sec {
-  margin: 22px 0 6px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--panel-muted);
 }
 code {
   padding: 0 4px;

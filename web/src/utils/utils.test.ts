@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fuzzyScore, searchBookmarks } from './fuzzy'
 import { isPrivateHost, pickUrl, resolveUseInternal } from './network'
-import { hexToRgb, onColor, resolveDark, themeVars } from './theme'
+import { contrastRatio, hexToRgb, onColor, presets, resolveDark, themeVars } from './theme'
 import { countPorts, looksLikeUrl, normalizeUrl, validateBookmark } from './validate'
 import { matchShortcut } from './shortcuts'
 import { defaultSettings, emptyBookmark } from './defaults'
@@ -67,6 +67,27 @@ describe('theme', () => {
     expect(onColor('#0f172a')).toBe('#ffffff')
     expect(resolveDark('auto', true)).toBe(true)
     expect(resolveDark('light', true)).toBe(false)
+    expect(contrastRatio('#1e293b', '#ffffff')).toBeGreaterThan(7)
+    expect(contrastRatio('#f4f4f5', '#1c1c22')).toBeGreaterThan(7)
+    expect(contrastRatio('#475569', '#ffffff')).toBeGreaterThan(4.5)
+    expect(contrastRatio('#c4c4ce', '#1c1c22')).toBeGreaterThan(4.5)
+  })
+
+  it('保留原有预设，并提供两套精修默认', () => {
+    const ids = presets.map((p) => p.id)
+    for (const id of ['apple', 'glass', 'night', 'minimal', 'icons', 'forest', 'sakura']) {
+      expect(ids).toContain(id)
+    }
+    expect(ids.slice(0, 2)).toEqual(['ice', 'ink'])
+    expect(presets.find((p) => p.id === 'ice')?.note).toMatch(/壁纸/)
+    expect(presets.find((p) => p.id === 'ink')?.note).toMatch(/深色/)
+    expect(defaultSettings().theme.preset).toBe('ice')
+    expect(defaultSettings().theme.primary).toBe('#0369a1')
+    expect(defaultSettings().theme.sidebarOpacity).toBe(0.78)
+    for (const id of ['ice', 'ink']) {
+      const theme = presets.find((p) => p.id === id)!.theme
+      expect(contrastRatio(onColor(theme.primary!), theme.primary!)).toBeGreaterThan(4.5)
+    }
   })
 
   it('主题映射为 CSS 变量', () => {
@@ -93,13 +114,21 @@ describe('theme', () => {
     // 透明卡片不加背景滤镜，否则壁纸会被“染色”
     expect(tr['--card-filter']).toBe('none')
     expect(v['--card-filter']).toContain('blur(24px)')
+    expect(v['--icon-radius']).toBe('14px')
+    expect(v['--radius-lg']).toBe('22px')
   })
 
   it('侧边栏样式', () => {
     const t = defaultSettings().theme
     // 默认：毛玻璃，深色文字
     const glass = themeVars(t, false)
-    expect(glass['--sidebar-bg']).toBe('rgba(246, 246, 248, 0.72)')
+    expect(glass['--sidebar-bg']).toBe('rgba(246, 246, 248, 0.78)')
+    expect(glass['--card-shadow']).toBe(glass['--elev-1'])
+    expect(glass['--elev-4']).toBeTruthy()
+    expect(themeVars(t, true)['--elev-1']).not.toBe(glass['--elev-1'])
+    expect(glass['--sidebar-shadow']).toBe('var(--elev-3)')
+    expect(glass['--icon-radius']).toBe('12px')
+    expect(glass['--radius-lg']).toBe('18px')
     expect(glass['--sidebar-filter']).toContain('blur(40px)')
     expect(glass['--sidebar-fg']).toBe('#1d1d1f')
 

@@ -139,7 +139,7 @@ const weekday = (d: string) => {
   background: var(--panel-bg);
   color: var(--panel-fg);
   border: 1px solid var(--panel-border);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--elev-3);
   text-shadow: none;
   font-size: 13px;
 }

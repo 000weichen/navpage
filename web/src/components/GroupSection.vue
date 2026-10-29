@@ -82,7 +82,7 @@ function toggleGroup() {
       <GroupIcon :icon="group.icon" :size="20" />
       <span>{{ group.name }}</span>
       <span class="count">{{ group.bookmarks.length }}</span>
-      <span v-if="offline.length" class="offline" :title="'离线：' + offline.map((b) => b.title).join('、')">
+      <span v-if="offline.length" class="offline-count" :title="'离线：' + offline.map((b) => b.title).join('、')">
         {{ offline.length }} 个离线
       </span>
       <template v-if="store.admin && store.editMode">
@@ -147,10 +147,10 @@ function toggleGroup() {
   font-weight: 400;
   opacity: 0.7;
 }
-.offline {
+.offline-count {
   padding: 1px 8px;
   border-radius: 999px;
-  background: rgba(255, 59, 48, 0.85);
+  background: var(--status-offline);
   color: #fff;
   font-size: 11px;
   font-weight: 500;

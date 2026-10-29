@@ -126,13 +126,13 @@ function onContextMenu(e: MouseEvent) {
     >
       <span class="icon-wrap" :class="{ letter: bookmark.icon.type === 'letter' || !bookmark.icon.value }">
         <BookmarkIcon :icon="bookmark.icon" :title="bookmark.title" />
-        <span v-if="status" class="dot" :class="status.online ? 'on' : 'off'" />
+        <span v-if="status" class="status-dot dot" :class="status.online ? 'on' : 'off'" />
       </span>
       <span class="text">
         <span class="title">{{ bookmark.title }}</span>
         <span v-if="showDesc" class="desc">{{ bookmark.description }}</span>
       </span>
-      <span v-if="bookmark.private && store.admin" class="lock" title="私密：访客不可见"><Lock :size="12" /></span>
+      <span v-if="bookmark.private && store.admin" class="lock private-badge" title="私密：访客不可见"><Lock :size="12" /></span>
     </a>
     <button
       v-if="selectable"
@@ -162,9 +162,9 @@ function onContextMenu(e: MouseEvent) {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: calc(var(--grid-gap) - 2px);
   min-width: 0;
-  padding: 12px 14px;
+  padding: calc(var(--grid-gap) - 2px) var(--grid-gap);
   border-radius: var(--radius);
   background-color: var(--card-bg);
   -webkit-backdrop-filter: var(--card-filter);
@@ -246,7 +246,7 @@ function onContextMenu(e: MouseEvent) {
 .card.offline .icon-wrap :deep(.bicon),
 .card.offline .text {
   filter: grayscale(1);
-  opacity: 0.55;
+  opacity: var(--offline-opacity);
 }
 .card.editing::after {
   content: '';
@@ -265,7 +265,7 @@ function onContextMenu(e: MouseEvent) {
   height: var(--icon-size);
   align-items: center;
   justify-content: center;
-  border-radius: calc(var(--icon-size) * 0.225);
+  border-radius: var(--icon-radius);
   background: #fff;
   box-shadow:
     inset 0 0 0 0.5px rgba(0, 0, 0, 0.08),
@@ -294,28 +294,6 @@ function onContextMenu(e: MouseEvent) {
   position: absolute;
   right: -2px;
   bottom: -2px;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  border: 1.5px solid #fff;
-}
-.dot.on {
-  background: #34c759;
-}
-.dot.off {
-  background: #ff3b30;
-}
-/* 离线的圆点中间加一道白横线，色弱用户也能和在线区分 */
-.dot.off::after {
-  content: '';
-  position: absolute;
-  left: 2px;
-  right: 2px;
-  top: 50%;
-  height: 1.5px;
-  margin-top: -0.75px;
-  border-radius: 1px;
-  background: #fff;
 }
 .text {
   display: flex;
@@ -352,8 +330,6 @@ function onContextMenu(e: MouseEvent) {
 .lock {
   position: absolute;
   top: 8px;
-  right: 10px;
-  display: inline-flex;
-  color: var(--fg-muted);
+  right: 8px;
 }
 </style>

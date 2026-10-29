@@ -30,10 +30,12 @@ const model = defineModel<T>({ required: true })
   border: 1px solid var(--panel-border);
 }
 .seg button {
-  flex: 1;
-  min-width: max-content;
-  height: 30px;
-  padding: 0 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 30px;
+  height: auto;
+  padding: 4px 10px;
+  white-space: normal;
   border: none;
   border-radius: 7px;
   background: transparent;

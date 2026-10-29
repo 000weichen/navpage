@@ -208,11 +208,11 @@ defineExpose({ focus: () => input.value?.focus() })
   list-style: none;
   margin: 0;
   padding: 6px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--panel-bg);
   color: var(--panel-fg);
   border: 1px solid var(--panel-border);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--elev-3);
 }
 .engine-list button {
   width: 100%;
@@ -269,11 +269,11 @@ defineExpose({ focus: () => input.value?.focus() })
   list-style: none;
   margin: 0;
   padding: 6px;
-  border-radius: 16px;
+  border-radius: var(--radius);
   background: var(--panel-bg);
   color: var(--panel-fg);
   border: 1px solid var(--panel-border);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--elev-3);
 }
 .hits li {
   display: flex;

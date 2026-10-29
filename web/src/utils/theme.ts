@@ -3,11 +3,33 @@ import type { Theme, ThemeMode } from '../types'
 export interface Preset {
   id: string
   name: string
+  /** 推荐背景说明，只作界面文案，不改背景设置 */
+  note?: string
   theme: Partial<Theme>
 }
 
-// 预设只改主题相关字段，不影响背景
+// 预设只改主题相关字段，不影响背景。前两套是精修默认，其余为原有预设。
 export const presets: Preset[] = [
+  {
+    id: 'ice',
+    name: '清透冰蓝',
+    note: '推荐必应每日壁纸或淡蓝渐变，模糊保持较低，毛玻璃会更透。',
+    theme: {
+      mode: 'auto', primary: '#0369a1', cardStyle: 'glass', cardOpacity: 0.68, radius: 16, iconSize: 44,
+      cardLayout: 'row', showDesc: true, textColor: '',
+      sidebarStyle: 'glass', sidebarOpacity: 0.78, sidebarLayout: 'floating', sidebarAlign: 'top',
+    },
+  },
+  {
+    id: 'ink',
+    name: '夜深墨青',
+    note: '推荐深色壁纸，或墨青到近黑的渐变；遮罩可略高，避免亮色背景冲淡卡片。',
+    theme: {
+      mode: 'dark', primary: '#0f766e', cardStyle: 'glass', cardOpacity: 0.5, radius: 18, iconSize: 44,
+      cardLayout: 'row', showDesc: true, textColor: '',
+      sidebarStyle: 'glass', sidebarOpacity: 0.62, sidebarLayout: 'floating', sidebarAlign: 'top',
+    },
+  },
   { id: 'apple', name: '苹果', theme: { mode: 'auto', primary: '#007aff', cardStyle: 'glass', cardOpacity: 0.72, radius: 18, iconSize: 44, cardLayout: 'row', showDesc: true, textColor: '' } },
   { id: 'glass', name: '毛玻璃', theme: { mode: 'auto', primary: '#3b82f6', cardStyle: 'glass', cardOpacity: 0.55, radius: 14, iconSize: 44, cardLayout: 'row', showDesc: true, textColor: '' } },
   { id: 'night', name: '暗夜', theme: { mode: 'dark', primary: '#8b5cf6', cardStyle: 'glass', cardOpacity: 0.45, radius: 16, iconSize: 44, cardLayout: 'row', showDesc: true, textColor: '' } },
@@ -30,16 +52,50 @@ export function resolveDark(mode: ThemeMode, systemDark: boolean): boolean {
   return mode === 'dark' || (mode === 'auto' && systemDark)
 }
 
+function channelLinear(v: number): number {
+  const c = v / 255
+  return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+}
+
+function relLuminance(rgb: [number, number, number]): number {
+  const [r, g, b] = rgb.map(channelLinear)
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
 /** 主色上的文字颜色：根据亮度选择黑或白，保证对比度。 */
 export function onColor(hex: string): string {
   const rgb = hexToRgb(hex)
   if (!rgb) return '#ffffff'
-  const [r, g, b] = rgb.map((v) => {
-    const c = v / 255
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-  })
-  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
-  return lum > 0.45 ? '#111827' : '#ffffff'
+  return relLuminance(rgb) > 0.45 ? '#111827' : '#ffffff'
+}
+
+/** WCAG 对比度。无法解析时返回 1。 */
+export function contrastRatio(fg: string, bg: string): number {
+  const a = hexToRgb(fg)
+  const b = hexToRgb(bg)
+  if (!a || !b) return 1
+  const l1 = relLuminance(a)
+  const l2 = relLuminance(b)
+  const [hi, lo] = l1 > l2 ? [l1, l2] : [l2, l1]
+  return (hi + 0.05) / (lo + 0.05)
+}
+
+/** 阴影阶梯：1 卡片静止，2 卡片悬停，3 浮层（侧栏、菜单、提示），4 模态。 */
+function elevation(dark: boolean): Record<string, string> {
+  if (dark) {
+    return {
+      '--elev-1': '0 1px 2px rgba(0, 0, 0, 0.28), 0 6px 18px rgba(0, 0, 0, 0.24)',
+      '--elev-2': '0 2px 4px rgba(0, 0, 0, 0.28), 0 14px 32px rgba(0, 0, 0, 0.36)',
+      '--elev-3': '0 10px 28px rgba(0, 0, 0, 0.38), 0 2px 8px rgba(0, 0, 0, 0.28)',
+      '--elev-4': '0 24px 64px rgba(0, 0, 0, 0.5)',
+    }
+  }
+  return {
+    '--elev-1': '0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 16px rgba(0, 0, 0, 0.07)',
+    '--elev-2': '0 2px 4px rgba(0, 0, 0, 0.05), 0 14px 32px rgba(0, 0, 0, 0.12)',
+    '--elev-3': '0 8px 28px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.06)',
+    '--elev-4': '0 24px 64px rgba(0, 0, 0, 0.22)',
+  }
 }
 
 /** 把主题配置转换为 CSS 变量。 */
@@ -49,17 +105,16 @@ export function themeVars(t: Theme, dark: boolean): Record<string, string> {
   const bgText = t.textColor || '#ffffff'
   const opacity = Math.min(1, Math.max(0, t.cardOpacity))
   const transparent = t.cardStyle === 'transparent'
+  const elev = elevation(dark)
+  // 毛玻璃很透时，文字需要轻阴影才压得住壁纸
+  const faint = t.cardStyle === 'glass' && opacity < 0.5
 
-  // 配色参考 Apple 系统色：label #1d1d1f / secondaryLabel 60% 透明度，细描边 + 柔和低对比阴影
+  // 配色参考 Apple 系统色：label #1d1d1f，细描边 + 统一阴影阶梯
   let cardBg = `rgba(${base}, ${opacity})`
   let cardBorder = dark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(0, 0, 0, 0.06)'
   let cardHover = `rgba(${base}, ${Math.min(1, opacity + 0.12)})`
-  let shadow = dark
-    ? '0 1px 2px rgba(0, 0, 0, 0.25), 0 6px 20px rgba(0, 0, 0, 0.25)'
-    : '0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 20px rgba(0, 0, 0, 0.08)'
-  let shadowHover = dark
-    ? '0 2px 4px rgba(0, 0, 0, 0.25), 0 14px 36px rgba(0, 0, 0, 0.35)'
-    : '0 2px 4px rgba(0, 0, 0, 0.04), 0 14px 36px rgba(0, 0, 0, 0.14)'
+  let shadow = elev['--elev-1']
+  let shadowHover = elev['--elev-2']
   if (t.cardStyle === 'solid') {
     cardBorder = dark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.05)'
   }
@@ -71,16 +126,19 @@ export function themeVars(t: Theme, dark: boolean): Record<string, string> {
     shadowHover = 'none'
   }
   const fg = transparent ? bgText : dark ? '#f5f5f7' : '#1d1d1f'
+  const mutedAlpha = faint ? 0.82 : 0.72
   const fgMuted = transparent
-    ? 'color-mix(in srgb, ' + bgText + ' 75%, transparent)'
+    ? 'color-mix(in srgb, ' + bgText + ' 78%, transparent)'
     : dark
-      ? 'rgba(235, 235, 245, 0.6)'
-      : 'rgba(60, 60, 67, 0.6)'
+      ? `rgba(235, 235, 245, ${mutedAlpha})`
+      : `rgba(60, 60, 67, ${mutedAlpha})`
 
   const iconSize = t.iconSize
   const cols = gridColumns(t)
+  const iconRadius = Math.max(8, Math.round(Math.min(t.radius * 0.75, iconSize * 0.28)))
 
   return {
+    ...elev,
     '--primary': t.primary,
     '--primary-rgb': primary.join(', '),
     '--on-primary': onColor(t.primary),
@@ -93,19 +151,30 @@ export function themeVars(t: Theme, dark: boolean): Record<string, string> {
     '--card-blur': t.cardStyle === 'glass' ? '24px' : '0px',
     '--card-shadow': shadow,
     '--card-shadow-hover': shadowHover,
-    '--card-text-shadow': transparent ? '0 1px 3px rgba(0, 0, 0, 0.55)' : 'none',
+    '--card-text-shadow': transparent
+      ? '0 1px 3px rgba(0, 0, 0, 0.55)'
+      : faint
+        ? '0 1px 2px rgba(0, 0, 0, 0.35)'
+        : 'none',
     // 透明 / 实色卡片不加背景滤镜：否则 saturate 会把背后的壁纸“染”出色块
     '--card-filter': t.cardStyle === 'glass' ? 'blur(24px) saturate(1.8)' : 'none',
     ...sidebarVars(t, dark, bgText),
-    '--panel-bg': dark ? 'rgba(28, 28, 34, 0.94)' : 'rgba(255, 255, 255, 0.96)',
+    '--panel-bg': dark ? 'rgba(28, 28, 34, 0.96)' : 'rgba(255, 255, 255, 0.97)',
     '--panel-fg': dark ? '#f4f4f5' : '#1e293b',
-    '--panel-muted': dark ? '#a1a1aa' : '#64748b',
+    '--panel-muted': dark ? '#c4c4ce' : '#475569',
     '--panel-border': dark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(15, 23, 42, 0.10)',
     '--input-bg': dark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(15, 23, 42, 0.04)',
     '--hover-bg': dark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 23, 42, 0.06)',
+    '--badge-bg': dark ? 'rgba(0, 0, 0, 0.5)' : 'rgba(255, 255, 255, 0.82)',
+    '--badge-fg': dark ? '#f5f5f7' : '#1d1d1f',
+    '--status-online': '#34c759',
+    '--status-offline': '#ff3b30',
+    '--offline-opacity': '0.55',
     '--radius': `${t.radius}px`,
-    '--radius-sm': `${Math.max(4, Math.round(t.radius * 0.6))}px`,
+    '--radius-sm': `${Math.max(6, Math.round(t.radius * 0.6))}px`,
+    '--radius-lg': `${Math.min(28, Math.max(12, t.radius + 2))}px`,
     '--icon-size': `${iconSize}px`,
+    '--icon-radius': `${iconRadius}px`,
     '--grid-cols': cols,
   }
 }
@@ -126,7 +195,7 @@ function sidebarVars(t: Theme, dark: boolean, bgText: string): Record<string, st
   const opacity = Math.min(1, Math.max(0, t.sidebarOpacity))
   const base = dark ? '30, 30, 32' : '246, 246, 248'
   const style = t.sidebarStyle
-  const shadow = '0 8px 32px rgba(0, 0, 0, 0.12)'
+  const shadow = 'var(--elev-3)'
 
   if (sidebarSeeThrough(t)) {
     const mix = (p: number) => `color-mix(in srgb, ${bgText} ${p}%, transparent)`
@@ -154,7 +223,7 @@ function sidebarVars(t: Theme, dark: boolean, bgText: string): Record<string, st
     '--sidebar-hover': dark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.04)',
     '--sidebar-active-bg': dark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)',
     '--sidebar-fg': dark ? '#f5f5f7' : '#1d1d1f',
-    '--sidebar-muted': dark ? 'rgba(235, 235, 245, 0.6)' : 'rgba(60, 60, 67, 0.6)',
+    '--sidebar-muted': dark ? 'rgba(235, 235, 245, 0.72)' : 'rgba(60, 60, 67, 0.72)',
     '--sidebar-tertiary': dark ? 'rgba(235, 235, 245, 0.3)' : 'rgba(60, 60, 67, 0.3)',
     '--sidebar-text-shadow': 'none',
   }
