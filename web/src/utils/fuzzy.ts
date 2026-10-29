@@ -1,6 +1,7 @@
 import type { Bookmark, Group } from '../types'
 import { hostOf } from './network'
 import { pinyinVariants } from './pinyin'
+import { matchesTags } from './tags'
 
 /**
  * 模糊匹配评分：连续子串得分最高，其次按子序列匹配（连续字符、词首加分）。
@@ -52,15 +53,20 @@ export function textScore(query: string, text: string): number {
 /** 分组名的匹配分（支持拼音）。 */
 export const groupScore = textScore
 
-/** 在所有分组的书签中搜索：标题（含拼音）权重最高，其次是外网 / 内网域名和描述。 */
-export function searchBookmarks(groups: Group[], query: string, limit = 20): SearchHit[] {
+/**
+ * 在所有分组的书签中搜索：标题（含拼音）权重最高，其次是标签、外网 / 内网域名和描述。
+ * tags 非空时只保留包含任一标签的书签，与关键词取交集。
+ */
+export function searchBookmarks(groups: Group[], query: string, limit = 20, tags: string[] = []): SearchHit[] {
   const q = query.trim()
   if (!q) return []
   const hits: SearchHit[] = []
   for (const group of groups) {
     for (const bookmark of group.bookmarks) {
+      if (!matchesTags(bookmark, tags)) continue
       const scores = [
         textScore(q, bookmark.title),
+        ...(bookmark.tags ?? []).map((tag) => textScore(q, tag) * 0.85),
         fuzzyScore(q, hostOf(bookmark.url)) * 0.8,
         fuzzyScore(q, hostOf(bookmark.internalUrl)) * 0.7,
         fuzzyScore(q, bookmark.description) * 0.6,

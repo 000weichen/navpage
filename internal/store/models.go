@@ -2,7 +2,7 @@
 package store
 
 // CurrentVersion 是当前数据文件格式版本。
-const CurrentVersion = 1
+const CurrentVersion = 2
 
 // Data 是 data.json 的完整结构。
 type Data struct {
@@ -37,6 +37,8 @@ type Bookmark struct {
 	NewTab      bool   `json:"newTab"`
 	StatusCheck bool   `json:"statusCheck"`
 	Private     bool   `json:"private"`
+	// Tags 书签标签。缺失时迁移为空数组；访客看不到私密书签，因此也看不到它们的标签。
+	Tags []string `json:"tags"`
 }
 
 // Settings 是全部界面设置。
@@ -156,6 +158,12 @@ func (d Data) Public() Data {
 				continue
 			}
 			b.InternalURL = ""
+			// 拷贝标签，避免访客视图和原数据共享底层数组；nil 写成空数组
+			if b.Tags == nil {
+				b.Tags = []string{}
+			} else {
+				b.Tags = append([]string(nil), b.Tags...)
+			}
 			ng.Bookmarks = append(ng.Bookmarks, b)
 		}
 		// 原本有书签但全部被过滤的分组，对访客隐藏

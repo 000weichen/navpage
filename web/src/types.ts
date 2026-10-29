@@ -17,6 +17,8 @@ export interface Bookmark {
   newTab: boolean
   statusCheck: boolean
   private: boolean
+  /** 多个标签。旧数据缺失时为空数组 */
+  tags: string[]
 }
 
 export type BookmarkInput = Omit<Bookmark, 'id'>

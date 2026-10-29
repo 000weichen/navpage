@@ -30,7 +30,7 @@ const engine = computed(() => {
 })
 const hits = computed<SearchHit[]>(() => {
   void pinyinReady.value // 拼音库加载完成后重新计算
-  return searchBookmarks(store.groups, query.value, 6)
+  return searchBookmarks(store.groups, query.value, 6, store.tagFilter)
 })
 const showList = computed(() => focused.value && hits.value.length > 0)
 

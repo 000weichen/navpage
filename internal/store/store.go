@@ -130,7 +130,8 @@ func migrate(raw []byte) (*Data, error) {
 	if err := json.Unmarshal(raw, d); err != nil {
 		return nil, fmt.Errorf("JSON 解析失败: %w", err)
 	}
-	// 版本 0（无 version 字段）与 1 结构一致；以后的结构变更在这里按版本逐级迁移
+	// 版本 0（无 version 字段）与 1 没有 tags 字段。缺失的 tags 在 Normalize 中补成空数组。
+	// 版本 2 起书签带 tags；更高版本的结构变更在这里按版本逐级迁移。
 	d.Version = CurrentVersion
 	return d, nil
 }

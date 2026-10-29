@@ -375,6 +375,42 @@ func TestUploadAndServe(t *testing.T) {
 	}
 }
 
+func TestGuestOmitsPrivateBookmarkTags(t *testing.T) {
+	c := newTestServer(t)
+	c.login()
+	admin := decode[bootstrap](t, c.do("GET", "/api/data", nil))
+	if len(admin.Data.Groups) == 0 {
+		t.Fatal("默认数据应有分组")
+	}
+	gid := admin.Data.Groups[0].ID
+	pub := c.do("POST", "/api/groups/"+gid+"/bookmarks", map[string]any{
+		"title": "公开站", "url": "https://public.example.com", "tags": []string{"可见标签"},
+	})
+	if pub.Code != http.StatusCreated {
+		t.Fatalf("创建公开书签: %d %s", pub.Code, pub.Body)
+	}
+	priv := c.do("POST", "/api/groups/"+gid+"/bookmarks", map[string]any{
+		"title": "私密站", "url": "https://hidden-tag.example.com", "private": true, "tags": []string{"机密标签"},
+	})
+	if priv.Code != http.StatusCreated {
+		t.Fatalf("创建私密书签: %d %s", priv.Code, priv.Body)
+	}
+	c.cookie = nil
+	guest := c.do("GET", "/api/data", nil)
+	if guest.Code != http.StatusOK {
+		t.Fatalf("访客读取: %d %s", guest.Code, guest.Body)
+	}
+	body := guest.Body.String()
+	for _, secret := range []string{"机密标签", "hidden-tag.example.com"} {
+		if strings.Contains(body, secret) {
+			t.Fatalf("访客响应泄露 %q", secret)
+		}
+	}
+	if !strings.Contains(body, "可见标签") || !strings.Contains(body, `"tags"`) {
+		t.Fatalf("公开书签的标签应出现在访客数据中: %s", body)
+	}
+}
+
 func TestImportExport(t *testing.T) {
 	c := newTestServer(t)
 	c.login()

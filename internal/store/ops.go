@@ -133,6 +133,45 @@ func validateIcon(ic *Icon) error {
 	return nil
 }
 
+const (
+	maxBookmarkTags = 8
+	maxTagRunes     = 16
+)
+
+// normalizeTagList 去掉空白和重复标签。strict 为 true 时超长或超过数量返回错误，否则截断。
+// nil 与清理后为空都返回空切片，保证 JSON 写出 "tags": []。
+func normalizeTagList(in []string, strict bool) ([]string, error) {
+	out := make([]string, 0, len(in))
+	seen := map[string]bool{}
+	for _, raw := range in {
+		tag := collapseSpace(raw)
+		if tag == "" {
+			continue
+		}
+		if utf8.RuneCountInString(tag) > maxTagRunes {
+			if strict {
+				return nil, invalid("单个标签不能超过 %d 个字符", maxTagRunes)
+			}
+			tag = strings.TrimSpace(string([]rune(tag)[:maxTagRunes]))
+			if tag == "" {
+				continue
+			}
+		}
+		if seen[tag] {
+			continue
+		}
+		if len(out) >= maxBookmarkTags {
+			if strict {
+				return nil, invalid("标签最多 %d 个", maxBookmarkTags)
+			}
+			break
+		}
+		seen[tag] = true
+		out = append(out, tag)
+	}
+	return out, nil
+}
+
 // ValidateBookmark 校验并规整书签字段。
 func ValidateBookmark(b *Bookmark) error {
 	var err error
@@ -160,6 +199,11 @@ func ValidateBookmark(b *Bookmark) error {
 	if utf8.RuneCountInString(b.Description) > 200 {
 		return invalid("描述不能超过 200 个字符")
 	}
+	tags, err := normalizeTagList(b.Tags, true)
+	if err != nil {
+		return err
+	}
+	b.Tags = tags
 	return validateIcon(&b.Icon)
 }
 
@@ -524,6 +568,7 @@ func Normalize(d *Data) {
 			if validateIcon(&b.Icon) != nil {
 				b.Icon = Icon{Type: "auto"}
 			}
+			b.Tags, _ = normalizeTagList(b.Tags, false)
 		}
 	}
 }

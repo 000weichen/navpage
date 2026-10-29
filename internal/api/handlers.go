@@ -294,11 +294,12 @@ type bookmarkInput struct {
 	NewTab      *bool      `json:"newTab"`
 	StatusCheck *bool      `json:"statusCheck"`
 	Private     bool       `json:"private"`
+	Tags        []string   `json:"tags"`
 }
 
 func (in bookmarkInput) toBookmark() store.Bookmark {
 	b := store.Bookmark{Title: in.Title, URL: in.URL, InternalURL: in.InternalURL, Description: in.Description,
-		Icon: in.Icon, NewTab: true, StatusCheck: true, Private: in.Private}
+		Icon: in.Icon, NewTab: true, StatusCheck: true, Private: in.Private, Tags: in.Tags}
 	if in.NewTab != nil {
 		b.NewTab = *in.NewTab
 	}

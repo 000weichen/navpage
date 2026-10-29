@@ -6,6 +6,7 @@ import type {
 } from '../types'
 import { defaultSettings } from '../utils/defaults'
 import { readLocal, writeLocal } from '../utils/local'
+import { withBookmarkTags } from '../utils/tags'
 import { pickUrl, resolveUseInternal } from '../utils/network'
 import { errMsg, useUiStore } from './ui'
 
@@ -49,6 +50,8 @@ export const useAppStore = defineStore('app', () => {
   const dragSource = ref('')
   // '1' 收起、'0' 展开、'' 未手动设置（按分组数量自动决定）
   const sidebarPref = ref(readLocal('np.sidebar'))
+  // 标签筛选记在本设备，刷新后仍然生效；多个标签为「包含任一」，并与搜索取交集
+  const tagFilter = ref<string[]>(readTagFilter())
   const sidebarCollapsed = computed(() =>
     sidebarPref.value ? sidebarPref.value === '1' : groups.value.length > 0 && groups.value.length <= SIDEBAR_AUTO_COLLAPSE,
   )
@@ -85,9 +88,10 @@ export const useAppStore = defineStore('app', () => {
       settings.value = bs.data.settings
       // 等待撤销期间的删除还没提交到服务端，重新加载时不能让它们“复活”
       const hidden = pendingIds()
+      const tagged = withBookmarkTags(bs.data.groups)
       groups.value = hidden.size
-        ? bs.data.groups.map((g) => ({ ...g, bookmarks: g.bookmarks.filter((b) => !hidden.has(b.id)) }))
-        : bs.data.groups
+        ? tagged.map((g) => ({ ...g, bookmarks: g.bookmarks.filter((b) => !hidden.has(b.id)) }))
+        : tagged
       if (!bs.admin) editMode.value = false
       document.title = bs.data.settings.title
       await nextTick()
@@ -421,6 +425,20 @@ export const useAppStore = defineStore('app', () => {
     writeLocal('np.sidebar', sidebarPref.value)
   }
 
+  function setTagFilter(tags: string[]) {
+    tagFilter.value = tags
+    writeLocal('np.tagFilter', tags.length ? JSON.stringify(tags) : '')
+  }
+
+  function toggleTagFilter(tag: string) {
+    const cur = tagFilter.value
+    setTagFilter(cur.includes(tag) ? cur.filter((item) => item !== tag) : [...cur, tag])
+  }
+
+  function clearTagFilter() {
+    setTagFilter([])
+  }
+
   return {
     loading, loadError, admin, docker, version, settings, groups, activeGroupId, activeGroup, scrollRequest,
     editMode, selected, toggleSelected, deleteBookmarks, removeBookmarks, undoRemove, flushPendingDelete,
@@ -430,5 +448,16 @@ export const useAppStore = defineStore('app', () => {
     createGroup, updateGroup, deleteGroup, persistGroupOrder,
     createBookmark, updateBookmark, persistBookmarkOrder, moveBookmark, batchAdd,
     refreshStatus, refreshIcons, setNetworkOverride, toggleSidebar,
+    tagFilter, toggleTagFilter, clearTagFilter,
   }
 })
+
+function readTagFilter(): string[] {
+  try {
+    const parsed = JSON.parse(readLocal('np.tagFilter') || '[]') as unknown
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter((item): item is string => typeof item === 'string' && item.length > 0).slice(0, 8)
+  } catch {
+    return []
+  }
+}
