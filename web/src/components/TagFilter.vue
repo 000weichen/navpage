@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useAppStore } from '../stores/app'
 import { collectTags, visibleTags } from '../utils/tags'
 
 const store = useAppStore()
 const expanded = ref(false)
+const bar = ref<HTMLElement | null>(null)
 /** 默认只露出用量最高的 8 个，其余收进 +N。 */
 const limit = 8
 const hint = '可多选，显示包含任一标签的书签，并与搜索结果叠加'
@@ -23,10 +24,28 @@ const selectedVisible = computed(() => visible.value.filter((item) => store.tagF
 const restVisible = computed(() => visible.value.filter((item) => !store.tagFilter.includes(item.tag)))
 
 const hiddenCount = computed(() => Math.max(0, tags.value.length - visible.value.length))
+
+/** 窄屏横滑后，筛选或展开变化会把选中标签重新排到行首，需要回到起点才能看见。 */
+function scrollTagbarToStart() {
+  const el = bar.value
+  if (!el) return
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false
+  el.scrollTo({ left: 0, behavior: reduce ? 'auto' : 'smooth' })
+}
+
+function revealStart() {
+  void nextTick(scrollTagbarToStart)
+}
+
+watch(() => store.tagFilter.join('\u0000'), revealStart)
+watch(expanded, revealStart)
+onMounted(() => {
+  if (store.tagFilter.length) revealStart()
+})
 </script>
 
 <template>
-  <div v-if="tags.length" class="tagbar" role="group" aria-label="按标签筛选" :title="hint">
+  <div v-if="tags.length" ref="bar" class="tagbar" role="group" aria-label="按标签筛选" :title="hint">
     <button
       v-for="item in selectedVisible"
       :key="item.tag"
